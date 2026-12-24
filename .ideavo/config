@@ -1,0 +1,53 @@
+{
+  "systemSetup": [
+    {
+      "name": "Install pnpm",
+      "command": "npm install -g pnpm@11.9.0"
+    }
+  ],
+  "templateName": "custom",
+  "projectDependencies": [
+    {
+      "name": "Install Dependencies",
+      "command": "pnpm install"
+    }
+  ],
+  "codeChecks": [
+    {
+      "name": "Lint",
+      "command": "pnpm lint"
+    },
+    {
+      "name": "Type Check",
+      "command": "NODE_OPTIONS=--max-old-space-size=3072 pnpm typecheck"
+    }
+  ],
+  "buildSteps": [
+    {
+      "name": "Build Project",
+      "command": "NODE_OPTIONS=--max-old-space-size=3072 pnpm build"
+    }
+  ],
+  "runStep": [
+    {
+      "name": "Run Dev Server",
+      "command": "pnpm dev --port 3000",
+      "port": 3000
+    }
+  ],
+  "deploySteps": [],
+  "cleanupFiles": [
+    ".next",
+    "coverage",
+    "test-results",
+    "playwright-report",
+    ".turbo"
+  ],
+  "packageManager": "pnpm",
+  "envPaths": [
+    {
+      "name": "default",
+      "path": ".env"
+    }
+  ]
+}
