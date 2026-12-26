@@ -1,3 +1,5 @@
+import { blankConfig } from "@/lib/livekit/options";
+import { livekitAgents, calendars, services, embeds, contacts } from "@/lib/db/schema";
 import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { fileURLToPath } from "node:url";
@@ -5,9 +7,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { db } from "@/lib/db/client";
 import { workspaces } from "@/lib/db/schema";
 
+let assurance = "aal2";
 let session: { email: string } | null = null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: session } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: assurance } } }),
+    getUser: async () => ({ data: { user: session && { ...session, id: "test-admin" } } }) } }),
 }));
 
 const { GET: listGet, POST: create } = await import("@/app/api/workspaces/route");
@@ -102,4 +106,32 @@ describe("workspaces", () => {
     expect(fields.slug).toBeTruthy();
     expect(fields.timezone).toBeTruthy();
   });
+});
+
+it("denies password-only admins access to reads and writes", async () => {
+  session = ADMIN;
+  assurance = "aal1";
+  try {
+    expect((await listGet()).status).toBe(403);
+    expect((await create(json("POST", body("t-one")))).status).toBe(403);
+  } finally { assurance = "aal2"; }
+});
+
+it("clones only scheduling and voice templates into a fresh tenant",async()=>{
+  const source=(await (await create(json("POST",body("t-one")))).json()).workspace;
+  const workspaceId=source.id;
+  await db.insert(contacts).values({workspaceId,name:"Example"});
+  await db.insert(calendars).values({workspaceId,minNoticeHours:8,googleCalendarId:"private"});
+  await db.insert(services).values({workspaceId,name:"Visit",durationMin:75});
+  await db.insert(livekitAgents).values({workspaceId,config:{...blankConfig,enabled:true,recordingEnabled:true,
+    phone:"+12025550123",rule:"old",greeting:"Private"}});
+  const response=await create(json("POST",body("t-two",{templateId:workspaceId,transferEnabled:true,recordingEnabled:true})));
+  expect(response.status).toBe(201);
+  const target=(await response.json()).workspace;
+  expect(target).toMatchObject({recordingEnabled:false,transferEnabled:false});
+  expect(await db.select().from(contacts).where(eq(contacts.workspaceId,target.id))).toHaveLength(0);
+  expect(await db.select().from(calendars).where(eq(calendars.workspaceId,target.id))).toMatchObject([{minNoticeHours:8,googleCalendarId:null}]);
+  expect(await db.select().from(services).where(eq(services.workspaceId,target.id))).toMatchObject([{name:"Visit",durationMin:75}]);
+  expect(await db.select().from(embeds).where(eq(embeds.workspaceId,target.id))).toMatchObject([{voiceEnabled:false}]);
+  expect(await db.select().from(livekitAgents).where(eq(livekitAgents.workspaceId,target.id))).toMatchObject([{config:blankConfig}]);
 });

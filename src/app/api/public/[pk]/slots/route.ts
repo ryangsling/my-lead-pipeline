@@ -1,3 +1,4 @@
+import { limitPublicBooking } from "@/lib/booking/public-rate-limit";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import { errorResponse } from "@/lib/api";
@@ -21,6 +22,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/publi
   const parsed = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return errorResponse(422, "Invalid request");
 
+  const retry = await limitPublicBooking(target.workspaceId, request.headers, true);
+  if (retry) return Response.json({error:"Too many searches"}, {status:429,headers:{"Retry-After":String(retry)}});
   const issue = coverageError(target, parsed.data);
   if (issue) return errorResponse(422, issue);
 

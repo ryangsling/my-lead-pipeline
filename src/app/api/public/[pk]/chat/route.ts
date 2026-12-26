@@ -1,3 +1,4 @@
+import { reserveSpend } from "@/lib/livekit/budget";
 import { z } from "zod";
 import { answerChat, CHAT_UNAVAILABLE } from "@/lib/chat/model";
 import { resolveChatProviders } from "@/lib/chat/providers";
@@ -35,6 +36,8 @@ export async function POST(request: Request, { params }: Ctx) {
     headers.set("retry-after", String(retryAfter));
     return Response.json({ error: "Too many chat messages. Please try again later." }, { status: 429, headers });
   }
+  if (!await reserveSpend(workspaceId, "chat"))
+    return Response.json({error:"Daily budget reached."}, {status:429,headers});
   const turn = await startChatTurn(workspaceId, parsed.data.sessionId, parsed.data.message);
   if (turn.status === "limited") return Response.json({ error: "This session has ended. Please contact the business directly." }, { status: 429, headers });
   if (turn.status === "busy") return Response.json({ error: "Please wait for the current reply." }, { status: 409, headers });

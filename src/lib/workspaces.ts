@@ -3,7 +3,8 @@ import { and, asc, eq, getTableColumns, ne } from "drizzle-orm";
 import { z } from "zod";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db/client";
-import { workspaces } from "@/lib/db/schema";
+import { voiceConfig } from "./livekit/options";
+import { calendars, embeds, livekitAgents, services, workspaces } from "@/lib/db/schema";
 
 /** Every column except the encrypted webhook secret, which never leaves the server. */
 const { webhookSecretEncrypted, ...publicColumns } = getTableColumns(workspaces);
@@ -92,18 +93,41 @@ export async function getWorkspaceBySlug(slug: string): Promise<WorkspaceView | 
   return row;
 }
 
-export async function createWorkspace(input: WorkspaceInput): Promise<Result> {
+export async function createWorkspace(input: WorkspaceInput, templateId?: string): Promise<Result> {
   if (await slugTaken(input.slug)) return { fields: SLUG_TAKEN };
-  const [row] = await db
-    .insert(workspaces)
-    .values({
-      ...input,
-      niche: input.niche || null,
-      phoneDisplay: input.phoneDisplay || null,
+  return db.transaction(async tx => {
+    if (templateId) {
+      const [source] = await tx.select({ id: workspaces.id }).from(workspaces)
+        .where(and(eq(workspaces.id, templateId), eq(workspaces.status, "active"))).for("share");
+      if (!source) return { fields: { templateId: "Choose an active workspace" } };
+    }
+    const [workspace] = await tx.insert(workspaces).values({
+      ...input, niche: input.niche || null, phoneDisplay: input.phoneDisplay || null,
+      ...(templateId && { recordingEnabled: false, transferEnabled: false, vapiMode: "own" as const }),
       webhookSecretEncrypted: encrypt(randomBytes(32).toString("hex")),
-    })
-    .returning(publicColumns);
-  return { workspace: row };
+    }).onConflictDoNothing().returning(publicColumns);
+    if (!workspace) return { fields: SLUG_TAKEN };
+    if (templateId) {
+      const workspaceId = workspace.id;
+      const list = await tx.select().from(services).where(eq(services.workspaceId, templateId));
+      if (list.length) await tx.insert(services).values(list.map(({name, visitKind, durationMin, bufferMin, priceText, active}) =>
+        ({workspaceId, name, visitKind, durationMin, bufferMin, priceText, active})));
+      const [calendar] = await tx.select().from(calendars).where(eq(calendars.workspaceId, templateId));
+      if (calendar) {
+        const {workingHours, slotStepMin, minNoticeHours, maxDaysAhead, publicBookingRequestOnly} = calendar;
+        await tx.insert(calendars).values({workspaceId, workingHours, slotStepMin, minNoticeHours, maxDaysAhead, publicBookingRequestOnly});
+      }
+      const [agent] = await tx.select().from(livekitAgents).where(eq(livekitAgents.workspaceId, templateId));
+      if (agent) {
+        const {stt, llm, tts, rates} = voiceConfig.parse(agent.config);
+        await tx.insert(livekitAgents).values({workspaceId, config:voiceConfig.parse({
+          stt, llm, tts, rates, enabled:false, greeting:"Thanks for calling",
+        })});
+      }
+      await tx.insert(embeds).values({workspaceId, publicKey:randomBytes(24).toString("hex"), voiceEnabled:false});
+    }
+    return { workspace };
+  });
 }
 
 export async function updateWorkspace(id: string, patch: Partial<WorkspaceInput>): Promise<Result | undefined> {

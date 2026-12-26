@@ -15,7 +15,8 @@ import fixture from "../fixtures/vapi/end-of-call-report.json";
 vi.mock("@/lib/notifications/transport", () => ({ prepareDelivery: vi.fn(), sendMessage: vi.fn() }));
 let session: { email: string } | null = null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: session } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: "aal2" } } }),
+    getUser: async () => ({ data: { user: session && { ...session, id: "test-admin" } } }) } }),
 }));
 const channelsRoute = await import("@/app/api/workspaces/[id]/notifications/route");
 const testRoute = await import("@/app/api/notifications/test/route");

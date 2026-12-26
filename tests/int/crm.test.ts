@@ -9,7 +9,8 @@ import { appointments, contacts, conversations, messages, services, workspaces }
 
 let session: { email: string } | null = null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: session } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: "aal2" } } }),
+    getUser: async () => ({ data: { user: session && { ...session, id: "test-admin" } } }) } }),
 }));
 
 const contactsRoute = await import("@/app/api/contacts/route");

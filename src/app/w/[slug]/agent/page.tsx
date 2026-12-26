@@ -1,3 +1,7 @@
+import Link from "next/link";
+import { voiceConfig } from "@/lib/livekit/options";
+import { LiveKitTestCall } from "@/components/livekit-test-call";
+import { activeAgent } from "@/lib/livekit/config";
 import { and, eq, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { AgentForm } from "@/components/agent-form";
@@ -11,6 +15,7 @@ export default async function AgentPage({ params }: PageProps<"/w/[slug]/agent">
   const w = await getWorkspaceBySlug((await params).slug);
   if (!w) notFound();
 
+  const [livekit] = await activeAgent(w.id);
   const assistant = await getAssistant(w.id);
   const defaults = assistantDefaults(w.name);
   const [sync] = assistant
@@ -25,6 +30,8 @@ export default async function AgentPage({ params }: PageProps<"/w/[slug]/agent">
   return (
     <>
       <h1 className="mb-4 text-xl font-medium">Agent for {w.name}</h1>
+      <Link className="mb-4 inline-block underline" href={`/w/${w.slug}/agent/livekit`}>LiveKit settings and status</Link>
+      {voiceConfig.safeParse(livekit?.config).data?.enabled && <LiveKitTestCall key={w.id} workspaceId={w.id} />}
       <AgentForm
         workspaceId={w.id}
         publicKey={vapi?.config.publicKey ?? ""}

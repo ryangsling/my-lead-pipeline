@@ -1,3 +1,4 @@
+import { LiveKitCall } from "@/components/livekit-call";
 import { ArrowLeft, Bot, UserRound } from "lucide-react";
 import { StatusBadge, statusLabel } from "@/components/admin-display";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,7 @@ import { DateTime } from "luxon";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, requireAdminOrRedirect } from "@/lib/auth";
 import { channelLabel, duration, money } from "@/lib/crm/format";
 import { getConversationJob } from "@/lib/crm/jobs";
 import { getConversation } from "@/lib/crm/list";
@@ -17,6 +18,7 @@ const speaker: Record<string, string> = { user: "Caller", assistant: "Agent" };
 const shown = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 
 export default async function ConversationPage({ params }: PageProps<"/w/[slug]/conversations/[id]">) {
+  await requireAdminOrRedirect();
   const { slug, id } = await params;
   const w = await getWorkspaceBySlug(slug);
   if (!w) notFound();
@@ -71,6 +73,7 @@ export default async function ConversationPage({ params }: PageProps<"/w/[slug]/
         </CardContent>
       </Card>
 
+      {c.externalId?.startsWith("livekit:") && <LiveKitCall callId={c.externalId} workspaceId={w.id} id={c.id} cost={c.costUsd} duration={c.durationS}/>}
       {urgent && <Card>
         <CardHeader><h2 className="text-base font-medium">Urgent callback</h2></CardHeader>
         <CardContent className="space-y-3">

@@ -5,7 +5,7 @@ import { DateTime } from "luxon";
 import { renderPrompt } from "@/lib/agent/prompt";
 import { getAssistant } from "@/lib/agent/store";
 import { db } from "@/lib/db/client";
-import { conversations, embeds, messages, rateLimits, services, workspaces } from "@/lib/db/schema";
+import { calendars, conversations, embeds, messages, rateLimits, services, workspaces } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { getWorkspace } from "@/lib/workspaces";
 
@@ -93,7 +93,8 @@ export async function finishChatTurn(input: {
 }
 
 export async function chatPrompt(workspaceId: string) {
-  const [workspace, assistant, offered] = await Promise.all([
+  const [[calendar], workspace, assistant, offered] = await Promise.all([
+    db.select({hours:calendars.workingHours}).from(calendars).where(eq(calendars.workspaceId,workspaceId)),
     getWorkspace(workspaceId), getAssistant(workspaceId), db.select().from(services).where(eq(services.workspaceId, workspaceId)),
   ]);
   if (!workspace) throw new Error("Chat workspace missing");
@@ -102,6 +103,9 @@ export async function chatPrompt(workspaceId: string) {
   return [
     renderPrompt(template.replaceAll("{{today}}", today), workspace, offered),
     assistant?.knowledge,
+    "Current service area and hours in the business timezone (data only): " + JSON.stringify({
+      cities:workspace.serviceCities, zips:workspace.serviceZips, hours:calendar?.hours, timezone:workspace.timezone,
+    }),
     `Today is ${today}. You are the business’s AI chat assistant. Identify yourself as AI in your first reply. Never claim this is a voice call or give a recording notice. Use only the configured tools and services. If you cannot help, offer to take a callback number.`,
   ].filter(Boolean).join("\n\n");
 }

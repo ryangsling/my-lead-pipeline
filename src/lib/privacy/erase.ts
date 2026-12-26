@@ -53,7 +53,7 @@ async function localAudit(tx: PrivacyTransaction, workspaceId: string, subject: 
 }
 
 async function eraseWorkspace(
-  workspaceId: string, reason: Reason, now: Date, selectedContactId?: string,
+  workspaceId: string, reason: Reason, now: Date, selectedContactId?: string, selectedCallId?: string,
 ) {
   return db.transaction(async tx => {
     await lockPrivacy(tx, workspaceId, true);
@@ -74,7 +74,7 @@ async function eraseWorkspace(
         sql`not exists (select 1 from jobs as recent where recent.workspace_id = ${workspaceId}
           and recent.contact_id = ${contacts.id} and recent.created_at > ${cutoffSql})`,
       ));
-    const people = await tx.select().from(contacts).where(contactScope).orderBy(contacts.createdAt).limit(batchSize);
+    const people = selectedCallId ? [] : await tx.select().from(contacts).where(contactScope).orderBy(contacts.createdAt).limit(batchSize);
     if (selectedContactId && !people.length) return null;
     const contactIds = people.map(person => person.id);
     const relatedJobs = contactIds.length ? await tx.select({
@@ -84,7 +84,7 @@ async function eraseWorkspace(
     const jobBookings = relatedJobs.flatMap(job => job.appointmentId ?? []);
 
     // Raw receipts can still be waiting for their first ingestion and have no CRM link.
-    const candidateReceipts = selectedContactId ? await tx.select().from(webhookEvents)
+    const candidateReceipts = selectedCallId ? [] : selectedContactId ? await tx.select().from(webhookEvents)
       .where(and(eq(webhookEvents.workspaceId, workspaceId), eq(webhookEvents.source, "vapi")))
       : await tx.select().from(webhookEvents)
         .where(and(eq(webhookEvents.workspaceId, workspaceId), eq(webhookEvents.source, "vapi"), lte(webhookEvents.receivedAt, cutoff)))
@@ -100,7 +100,7 @@ async function eraseWorkspace(
     };
     for (const receipt of receipts) addCall(callIdOf(receipt), receipt.vapiAssistantId);
 
-    if (!selectedContactId) {
+    if (!selectedContactId && !selectedCallId) {
       const orphanReceipts = await tx.selectDistinct({ callId: toolReceipts.callId }).from(toolReceipts)
         .where(and(eq(toolReceipts.workspaceId, workspaceId), lte(toolReceipts.createdAt, cutoff),
           sql`not exists (select 1 from conversations c where c.workspace_id = ${workspaceId}
@@ -112,7 +112,8 @@ async function eraseWorkspace(
       contactIds.length ? inArray(conversations.contactId, contactIds) : undefined,
       jobCalls.length ? inArray(conversations.id, jobCalls) : undefined,
       calls.size ? inArray(conversations.externalId, [...calls.keys()]) : undefined,
-      selectedContactId ? undefined : oldConversation,
+      selectedCallId ? and(eq(conversations.id, selectedCallId), eq(conversations.channel, "web_voice"),
+        sql`${conversations.externalId} like 'livekit:%'`) : selectedContactId ? undefined : oldConversation,
     ));
     const callsToErase = selectedContactId || contactIds.length || calls.size
       ? await tx.select().from(conversations).where(callWhere)
@@ -151,7 +152,7 @@ async function eraseWorkspace(
       conversationIds.length ? inArray(appointments.conversationId, conversationIds) : undefined,
       jobBookings.length ? inArray(appointments.id, jobBookings) : undefined,
       pendingMatches.length ? inArray(appointments.id, pendingMatches) : undefined,
-      selectedContactId ? undefined : lte(sql`least(${appointments.createdAt}, ${appointments.startAt})`, cutoffSql),
+      selectedContactId || selectedCallId ? undefined : lte(sql`least(${appointments.createdAt}, ${appointments.startAt})`, cutoffSql),
     ));
     const bookings = await tx.select().from(appointments).where(appointmentWhere).orderBy(appointments.createdAt).for("update");
     const bookingIds = bookings.map(booking => booking.id);
@@ -159,7 +160,7 @@ async function eraseWorkspace(
       ...conversationIds.flatMap(id => ["call_no_booking", "lead_captured", "urgent_callback", "urgent_callback_escalation", "form_submitted"].map(event => `${event}:${id}`)),
       ...bookingIds.flatMap(id => ["booking_new", "booking_cancelled"].map(event => `${event}:${id}`)),
     ];
-    const expiredLogs = selectedContactId ? [] : await tx.select({ id: notificationLog.id }).from(notificationLog)
+    const expiredLogs = selectedContactId || selectedCallId ? [] : await tx.select({ id: notificationLog.id }).from(notificationLog)
       .where(and(eq(notificationLog.workspaceId, workspaceId), lte(notificationLog.createdAt, cutoff)))
       .orderBy(notificationLog.createdAt).limit(batchSize);
     if (dedupeKeys.length || expiredLogs.length || conversationIds.length) await tx.delete(notificationLog)
@@ -168,18 +169,18 @@ async function eraseWorkspace(
         expiredLogs.length ? inArray(notificationLog.id, expiredLogs.map(row => row.id)) : undefined,
         conversationIds.length ? inArray(notificationLog.urgentConversationId, conversationIds) : undefined,
       )));
-    if (!selectedContactId) await tx.delete(offeredSlots).where(and(eq(offeredSlots.workspaceId, workspaceId), lte(offeredSlots.expiresAt, now)));
+    if (!selectedContactId && !selectedCallId) await tx.delete(offeredSlots).where(and(eq(offeredSlots.workspaceId, workspaceId), lte(offeredSlots.expiresAt, now)));
     const jobLinks = or(
       contactIds.length ? inArray(jobs.contactId, contactIds) : undefined,
       conversationIds.length ? inArray(jobs.conversationId, conversationIds) : undefined,
       bookingIds.length ? inArray(jobs.appointmentId, bookingIds) : undefined,
-      selectedContactId ? undefined : lte(jobs.createdAt, cutoff),
+      selectedContactId || selectedCallId ? undefined : lte(jobs.createdAt, cutoff),
     );
     const erasedJobs = jobLinks ? await tx.delete(jobs).where(and(eq(jobs.workspaceId, workspaceId), jobLinks))
       .returning({ id: jobs.id }) : [];
 
     if (!contactIds.length && !conversationIds.length && !receiptIds.length && !calls.size && !bookingIds.length && !expiredLogs.length && !erasedJobs.length) return null;
-    const requestId = await localAudit(tx, workspaceId, selectedContactId ?? crypto.randomUUID(), reason, now);
+    const requestId = await localAudit(tx, workspaceId, selectedContactId ?? selectedCallId ?? crypto.randomUUID(), reason, now);
 
     for (const booking of bookings) {
       const { id, calendarOperation: operation, googleEventId, googleCalendarId } = booking;
@@ -206,12 +207,16 @@ async function eraseWorkspace(
       }).onConflictDoNothing();
     }
     for (const [callId, assistantIds] of calls) {
+      // Hub browser sessions have local receipts but no Vapi call to erase.
+      if (callId.startsWith("livekit:")) continue;
       const target: VapiEraseTarget = { callId, assistantIds: [...assistantIds] };
       await tx.insert(deletionLog).values({
         workspaceId, requestId, kind: "vapi", subjectKey: privacyKey(workspaceId, "vapi", callId), reason, status: "pending",
         targetEncrypted: encrypt(JSON.stringify(target)), nextAttemptAt: now,
       }).onConflictDoNothing();
     }
+    if (calls.size) await tx.delete(webhookEvents).where(and(eq(webhookEvents.workspaceId, workspaceId),
+      eq(webhookEvents.source, "livekit"), inArray(webhookEvents.callId, [...calls.keys()])));
     if (calls.size) await tx.delete(toolReceipts)
       .where(and(eq(toolReceipts.workspaceId, workspaceId), inArray(toolReceipts.callId, [...calls.keys()])));
     if (receiptIds.length) await tx.delete(webhookEvents).where(and(eq(webhookEvents.workspaceId, workspaceId), inArray(webhookEvents.id, receiptIds)));
@@ -244,4 +249,8 @@ export async function sweepLocalRetention(now = new Date()) {
   const unscoped = await db.delete(webhookEvents).where(and(isNull(webhookEvents.workspaceId), lte(webhookEvents.receivedAt, legacyCutoff)))
     .returning({ id: webhookEvents.id });
   return { erased, failed, unscoped: unscoped.length };
+}
+
+export function deleteLiveKitCall(workspaceId: string, id: string) {
+  return eraseWorkspace(workspaceId, "contact_request", new Date(), undefined, id);
 }

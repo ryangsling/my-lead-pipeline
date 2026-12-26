@@ -576,3 +576,21 @@ export const deletionLog = pgTable("deletion_log", {
   index("deletion_log_due").on(t.nextAttemptAt).where(sql`${t.nextAttemptAt} is not null`),
   index("deletion_log_leases").on(t.leaseUntil).where(sql`${t.leaseUntil} is not null`),
 ]).enableRLS();
+
+export const livekitAgents = pgTable("livekit_agents", {
+  workspaceId: workspaceId().primaryKey(),
+  config: jsonb("config").notNull(),
+});
+
+export const livekitCalls = pgTable("livekit_calls", {
+  conversationId: uuid("conversation_id").primaryKey(),
+  workspaceId: workspaceId(),
+  settings: jsonb("settings").notNull(),
+  heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+  telemetry: jsonb("telemetry"),
+  audioEncrypted: text("audio_encrypted"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, t => [
+  foreignKey({ columns: [t.workspaceId, t.conversationId], foreignColumns: [conversations.workspaceId, conversations.id] }).onDelete("cascade"),
+  index("livekit_calls_activity").on(t.workspaceId, t.heartbeatAt.desc()),
+]);

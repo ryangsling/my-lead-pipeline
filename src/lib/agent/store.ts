@@ -1,3 +1,4 @@
+import { approvedModel } from "@/lib/model-policy";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
@@ -13,7 +14,7 @@ export const assistantInput = z.object({
   systemPrompt: z.string().trim().min(1).max(20000),
   knowledge: z.string().max(20000),
   voiceId: z.string().trim().min(1).max(100),
-  model: z.string().trim().min(1).max(100),
+  model: z.string().trim().min(1).max(100).refine(approvedModel, "Use an approved language model"),
   maxDurationS: z.coerce.number().int().min(30).max(3600),
   structuredFields: z.array(z.string().trim().min(1).max(40)).max(20),
 });

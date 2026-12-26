@@ -49,3 +49,8 @@ next-env.d.ts
 /playwright-report/
 .ideavo/project
 *.log
+
+/worker/.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

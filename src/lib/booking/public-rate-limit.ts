@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import { and, like, lt, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, like, or, lt, sql, TransactionRollbackError } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { rateLimits } from "@/lib/db/schema";
 import { env } from "@/lib/env";
@@ -25,17 +25,17 @@ function clientKey(headers: Headers) {
 }
 
 /** Returns the Retry-After value when either budget is exhausted. */
-export async function limitPublicBooking(workspaceId: string, headers: Headers) {
+export async function limitPublicBooking(workspaceId: string, headers: Headers, slots = false) {
   const now = Date.now();
   const windowMs = publicBookingLimits.windowSeconds * 1000;
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
-  const workspaceKey = `${prefix}${workspaceId}`;
+  const workspaceKey = `${prefix}${slots ? "slots:" : ""}${workspaceId}`;
   const client = `${workspaceKey}:${clientKey(headers)}`;
   try {
     await db.transaction(async tx => {
       for (const [key, limit] of [
-        [client, publicBookingLimits.client],
-        [workspaceKey, publicBookingLimits.workspace],
+        [client, slots ? 60 : publicBookingLimits.client],
+        [workspaceKey, slots ? 300 : publicBookingLimits.workspace],
       ] as const) {
         const [counted] = await tx.insert(rateLimits).values({ key, windowStart, count: 1 })
           .onConflictDoUpdate({
@@ -54,5 +54,7 @@ export async function limitPublicBooking(workspaceId: string, headers: Headers) 
 }
 
 export async function prunePublicBookingLimits() {
-  await db.delete(rateLimits).where(and(like(rateLimits.key, `${prefix}%`), lt(rateLimits.windowStart, new Date(Date.now() - 86_400_000))));
+  await db.delete(rateLimits).where(and(
+    or(...[prefix,"livekit:","spend:","chat:"].map(key => like(rateLimits.key, key+"%"))),
+    lt(rateLimits.windowStart, new Date(Date.now() - 2 * 86_400_000))));
 }

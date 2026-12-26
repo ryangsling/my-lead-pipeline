@@ -15,15 +15,16 @@ import { google, googleServer, seedWorld, slot, startGoogle } from "./helpers/wo
 
 let admin: { email: string } | null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: admin } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: "aal2" } } }),
+    getUser: async () => ({ data: { user: admin && { ...admin, id: "test-admin" } } }) } }),
 }));
 
 const primaryKey = "chat-private-key_primary_AA0987654";
 const backupKey = "chat-private-key_backup_BB9876543";
 const pk = "pk_test_chat";
 const origin = "https://site.example";
-const primary = { name: "Primary", baseUrl: "https://primary.example/v1", model: "first-model", apiKey: primaryKey, enabled: true, toolCapable: true };
-const backup = { name: "Backup", baseUrl: "https://backup.example/v1", model: "backup-model", apiKey: backupKey, enabled: true, toolCapable: true };
+const primary = { name: "Primary", baseUrl: "https://primary.example/v1", model: "gpt-4.1-mini", apiKey: primaryKey, enabled: true, toolCapable: true };
+const backup = { name: "Backup", baseUrl: "https://backup.example/v1", model: "gpt-4.1", apiKey: backupKey, enabled: true, toolCapable: true };
 type ProviderDraft = Pick<typeof primary, "name" | "baseUrl" | "model" | "enabled" | "toolCapable"> & { apiKey?: string; id?: string; timeoutMs?: number };
 type ProviderRequest = { model: string; messages: { role: string; content: unknown }[]; tools: unknown[]; stream?: boolean; tool_choice?: unknown };
 let workspaceId: string;

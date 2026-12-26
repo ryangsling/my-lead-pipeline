@@ -15,12 +15,27 @@ export function isAdminEmail(email: string): boolean {
 }
 
 /** Verifies the session with Supabase and checks ADMIN_EMAILS. Call it in every admin route and action. */
-export async function requireAdmin(): Promise<{ email: string }> {
+export async function adminIdentity() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
   const email = data.user?.email;
   if (!email) throw new AuthError(401);
   if (!isAdminEmail(email)) throw new AuthError(403);
+  return { supabase, email, user: data.user! };
+}
+
+class SecondFactorRequired extends AuthError {
+  constructor() {
+    super(403);
+    this.message = "Authenticator verification required";
+  }
+}
+
+export async function requireAdmin(): Promise<{ email: string }> {
+  const { supabase, email, user } = await adminIdentity();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims.sub || data.claims.sub !== user.id || data.claims.aal !== "aal2")
+    throw new SecondFactorRequired();
   return { email };
 }
 
@@ -29,6 +44,7 @@ export async function requireAdminOrRedirect(): Promise<{ email: string }> {
   try {
     return await requireAdmin();
   } catch (e) {
+    if (e instanceof SecondFactorRequired) redirect("/mfa");
     if (e instanceof AuthError) redirect("/login");
     throw e;
   }

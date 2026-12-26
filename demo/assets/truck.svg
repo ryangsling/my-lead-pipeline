@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 680 475">
+<defs>
+ <g id="wheel" stroke="#112f2e" stroke-width="6"><circle r="47" fill="#183c37"/><circle r="40" fill="none" stroke-dasharray="4 5"/><circle r="28" fill="#f4deb2"/><circle r="18" fill="#869d88" stroke-dasharray="5 6"/><circle r="8" fill="#fff2d2"/></g>
+ <g id="tree"><path d="M-4 0L-2-45l-30-28 32 20 22-22-18 31L6 0" fill="#21443a"/><path d="M-48-58q-18-22 9-30 0-21 25-19 19-27 43 4 23-5 25 21 23 24-7 28l-28-10-11 8-22-9z" fill="#50735b"/><path d="M-47-65l23-8 20 9 30-23 33 16q4 25-40 13L6-48l-16-9q-41 16-37-8" fill="#245449"/></g>
+</defs>
+<circle cx="371" cy="216" r="197" fill="#ef9958"/>
+<path fill="#faf6ea" d="M133 114h217l-30-6q-13-21-41-13-40-49-75 0-39-4-43 11zM424 158h228l-40-9q-18-32-56-15-34-47-70 3l-29 9z"/>
+<path d="M359 84q15-5 23 8 7-14 23-12m-7 30q9-4 16 5 7-10 17-8" fill="none" stroke="#163e38" stroke-width="4"/>
+<path fill="#d5bc7e" d="M20 313Q156 134 324 248Q540 151 663 317L625 377H55Z"/>
+<path fill="#93a373" d="M8 332Q134 225 327 302Q514 198 670 323L631 392H61Z"/>
+<g stroke="#28574d" fill="#f7e6be" stroke-width="4"><path d="M104 284l12-130h47l15 130m-67-90 59 65m-66 0 62-65"/><path d="M100 133l39-17 41 17v29l-40 20-40-20Z"/><path d="M100 133h80m-80 29h80m-40-45v-12"/></g>
+<use xlink:href="#tree" transform="translate(592 315) scale(1.35)"/><use xlink:href="#tree" transform="translate(68 322) scale(.72)"/>
+<path stroke="#675737" stroke-width="8" d="M25 318h620M40 344h610M45 293v80m50-80v80m490-80v80m45-80v80"/>
+<path fill="#cfab69" d="M3 380q297-58 666-9l-54 21 45 8-238 42-303-3 88-14L37 403l62-9Z"/>
+<ellipse fill="#684632" cx="339" cy="405" rx="255" ry="15"/>
+<g stroke="#123933" stroke-width="6" stroke-linejoin="round">
+<rect x="130" y="321" width="448" height="54" fill="#163f39"/>
+<rect x="294" y="177" width="265" height="153" rx="58" fill="#ffeac0"/>
+<path fill="#9fb49f" stroke="none" d="M298 265h257q-1 61-60 61H358q-55 0-60-61"/>
+<path stroke="#c85629" stroke-width="15" d="M297 252h258"/>
+<path fill="#447869" d="M345 180h14v147h-14zM488 180h14v147h-14zM394 176v-14h57v14"/>
+<path d="M316 282h212q47 0 38 31t-52 19H322q-24-23 2-28h207" fill="none" stroke-width="12"/>
+<path d="M300 351V214l-12-17h-107l-36 85-48 10-11 64h41q33-60 91-5Z" fill="#c55528"/>
+<path d="M151 278l32-68h35l-14 68ZM232 210h49v68h-58Z" fill="#74a79d"/>
+<path d="M159 269l49-50-10 50m32 0 44-49v49" fill="#214c46" stroke="none"/>
+<path d="M166 197h135l-9-12H182ZM76 354h65v21H76zM222 347h84v22h-84zM311 342h70v32h-70z" fill="#fff0c9"/>
+<path d="M92 298h40v47H86ZM143 301h21v17h-21Z" fill="#ffdc93"/>
+<path d="M97 310h34m-36 11h34m-36 11h34m91-47h67v58h-67zM269 295h11" fill="none" stroke-width="3"/>
+<path fill="#fff2cc" stroke="none" d="M251 292l5 14h15l-12 9 5 15-13-9-13 9 5-15-12-9h15Z"/>
+<path d="M390 364q5-38 44-38h99q39 0 46 38" fill="#ca5326"/>
+</g>
+<text x="423" y="229" text-anchor="middle" fill="#123933" font-family="Georgia,serif" font-weight="bold" font-size="20">LONE STAR</text>
+<use xlink:href="#wheel" x="179" y="371"/><use xlink:href="#wheel" x="436" y="371"/><use xlink:href="#wheel" x="532" y="371"/>
+<path d="M76 411h47m-21 9h32m396 13h43m-316 18h145m-90-9h119" stroke="#ae7842" stroke-width="4"/>
+</svg>

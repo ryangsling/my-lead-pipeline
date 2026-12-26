@@ -1,3 +1,4 @@
+import { approvedModel } from "@/lib/model-policy";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, streamText, tool, type ModelMessage } from "ai";
 import { z } from "zod";
@@ -16,6 +17,7 @@ function retryAt(header: string | null) {
 }
 
 function createModel(provider: ChatProvider, key: string) {
+  if (!approvedModel(provider.model)) throw new Error("Unsupported language model");
   const response = { status: 0, retryAfter: null as string | null };
   const client = createOpenAICompatible({
     name: "chat-provider",

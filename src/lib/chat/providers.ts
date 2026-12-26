@@ -1,3 +1,4 @@
+import { approvedModel } from "@/lib/model-policy";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { decrypt, encrypt } from "@/lib/crypto";
@@ -14,7 +15,7 @@ export const chatProviderInput = z.object({
   id: z.uuid().optional(),
   name: z.string().trim().min(1).max(80),
   baseUrl: baseUrl.transform(url => new URL(url).href.replace(/\/+$/, "")),
-  model: z.string().trim().min(1).max(200),
+  model: z.string().trim().min(1).max(200).refine(approvedModel, "Use an approved language model"),
   apiKey: z.string().trim().min(1).max(4_096).optional(),
   enabled: z.boolean(),
   toolCapable: z.boolean(),
@@ -44,7 +45,7 @@ export function listChatProviders(workspaceId: string | null) {
 export async function resolveChatProviders(workspaceId: string) {
   const local = await db.select().from(chatProviders).where(scope(workspaceId)).orderBy(asc(chatProviders.position));
   const chain = local.length ? local : await db.select().from(chatProviders).where(scope(null)).orderBy(asc(chatProviders.position));
-  return chain.filter(provider => provider.enabled && provider.toolCapable);
+  return chain.filter(provider => provider.enabled && provider.toolCapable && approvedModel(provider.model));
 }
 
 export async function saveChatProviders(workspaceId: string | null, chain: ProviderInput[]) {

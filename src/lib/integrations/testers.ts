@@ -1,3 +1,4 @@
+import { approvedModel } from "@/lib/model-policy";
 import nodemailer from "nodemailer";
 import { env } from "@/lib/env";
 import type { Fields, Provider } from "./providers";
@@ -49,6 +50,7 @@ const google: Tester = async (f) => {
 const openrouter: Tester = async (f) => {
   const missing = need(f, "apiKey", "model");
   if (missing) return missing;
+  if (!approvedModel(f.model)) return { ok:false, error:"Unsupported language model" };
   const base = (f.baseUrl || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
   return check(
     await fetch(

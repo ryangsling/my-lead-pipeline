@@ -134,6 +134,20 @@
       "when": 1795381738224,
       "tag": "0018_chat_provider_chain",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0019_livekit",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798156800001,
+      "tag": "0020_livekit_calls",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,8 @@ import { conversations, workspaces } from "@/lib/db/schema";
 
 let session: { email: string } | null = null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: session } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: "aal2" } } }),
+    getUser: async () => ({ data: { user: session && { ...session, id: "test-admin" } } }) } }),
 }));
 const vapi = vi.hoisted(() => ({
   artifact: { presignedMonoUrl: "https://signed.example/mono.wav?X-Amz-Signature=abc" } as object,

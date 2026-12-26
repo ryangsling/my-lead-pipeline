@@ -27,7 +27,8 @@ export const emptyWorkspace: WorkspaceInput = {
 };
 
 /** Creates a workspace, or edits and archives one when `id` is given. */
-export function WorkspaceForm({ initial, id, recordingApproved = false }: { initial: WorkspaceInput; id?: string; recordingApproved?: boolean }) {
+export function WorkspaceForm({ initial, id, recordingApproved = false, templates = [] }: { templates?: {id:string;name:string}[]; initial: WorkspaceInput; id?: string; recordingApproved?: boolean }) {
+  const [templateId, setTemplate] = useState("");
   const router = useRouter();
   const [zipText, setZipText] = useState(initial.serviceZips?.join(", ") ?? "");
   const [cityText, setCityText] = useState(initial.serviceCities?.join(", ") ?? "");
@@ -45,7 +46,7 @@ export function WorkspaceForm({ initial, id, recordingApproved = false }: { init
     const res = await fetch(id ? `/api/workspaces/${id}` : "/api/workspaces", {
       method: id ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...v, serviceZips: splitList(zipText), serviceCities: splitList(cityText) }),
+      body: JSON.stringify({ ...v, templateId: templateId || undefined, serviceZips: splitList(zipText), serviceCities: splitList(cityText) }),
     });
     const body = await res.json();
     if (!res.ok) {
@@ -75,6 +76,13 @@ export function WorkspaceForm({ initial, id, recordingApproved = false }: { init
 
   return (
     <form onSubmit={submit} className="max-w-4xl space-y-5">
+      {!id && templates.length > 0 && <div className="space-y-2">
+        <label>Clone workspace settings <select className="rounded border p-2" value={templateId} onChange={e=>setTemplate(e.target.value)}>
+          <option value="">Start blank</option>
+          {templates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+        </select></label>
+        {templateId && <p>Copies services, hours, scheduling rules, model chains and rates. Enter new client details below. Connect accounts separately. Voice, transfer and recording start off.</p>}
+      </div>}
       <Tabs defaultValue="general" className="gap-5">
         <TabsList aria-label="Workspace settings">
           <TabsTrigger value="general">General</TabsTrigger>

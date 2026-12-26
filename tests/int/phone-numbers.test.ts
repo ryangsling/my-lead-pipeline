@@ -13,7 +13,8 @@ import { googleServer as server, startGoogle } from "./helpers/world";
 
 let session: { email: string } | null;
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser: async () => ({ data: { user: session } }) } }),
+  createClient: async () => ({ auth: { getClaims: async () => ({ data: { claims: { sub: "test-admin", aal: "aal2" } } }),
+    getUser: async () => ({ data: { user: session && { ...session, id: "test-admin" } } }) } }),
 }));
 
 const assignRoute = await import("@/app/api/workspaces/[id]/phone-numbers/route");

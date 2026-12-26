@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assistantDefaults, saveAssistant } from "@/lib/agent/store";
 import { db } from "@/lib/db/client";
 import {
-  appointments, assistants, assistantSyncs, calendars, chatProviders, contacts, conversations, deletionLog, embeds, integrations, jobs,
+  appointments, assistants, assistantSyncs, calendars, chatProviders, contacts, conversations, deletionLog, embeds, integrations, jobs, livekitAgents, livekitCalls,
   messages, notificationChannels, notificationLog, offeredSlots, phoneNumberChanges, phoneNumbers, rateLimits,
   services, toolReceipts, urgentEvents, vapiAccounts, webhookEvents, workspaces,
 } from "@/lib/db/schema";
@@ -137,6 +137,8 @@ describe("database access as anon", () => {
         reason: "contact_request", status: "verified" });
       await tx.insert(embeds).values({ workspaceId, publicKey: "anon-test-key" });
       await tx.insert(integrations).values({ provider: "test-anon" });
+      await tx.insert(livekitAgents).values({ workspaceId, config: {} });
+      await tx.insert(livekitCalls).values({ workspaceId, conversationId, settings: {} });
       await tx.insert(jobs).values({ workspaceId, contactId, conversationId, appointmentId, timezone: "UTC" });
       await tx.insert(messages).values({ workspaceId, conversationId, role: "user" });
       await tx.insert(notificationLog).values({ workspaceId, channelId, event: "test", dedupeKey: "anon-test" });
@@ -149,7 +151,7 @@ describe("database access as anon", () => {
       const tables = await tx.execute<{ tablename: string }>(sql`select tablename from pg_tables where schemaname = 'public'`);
       expect(tables.map(({ tablename }) => tablename).sort()).toEqual([
         "appointments", "assistant_syncs", "assistants", "calendars", "chat_providers", "contacts", "conversations", "deletion_log", "embeds", "integrations",
-        "jobs", "messages", "notification_channels", "notification_log", "offered_slots", "phone_number_changes", "phone_numbers",
+        "jobs", "livekit_agents", "livekit_calls", "messages", "notification_channels", "notification_log", "offered_slots", "phone_number_changes", "phone_numbers",
         "rate_limits", "services", "tool_receipts", "urgent_events", "vapi_accounts", "webhook_events", "workspaces",
       ]);
       const readRows = (table: string) => tx.execute<{ count: number }>(sql`select count(*)::int as count from public.${sql.identifier(table)}`);

@@ -44,12 +44,12 @@ describe("testProvider", () => {
 
   it("openrouter: returns the provider error", async () => {
     server.use(http.post("https://openrouter.ai/api/v1/chat/completions", () => fail(402, "No credits")));
-    expect(await testProvider("openrouter", { apiKey: "k", model: "m" })).toEqual({ ok: false, error: "Provider returned HTTP 402" });
+    expect(await testProvider("openrouter", { apiKey: "k", model: "openai/gpt-4o-mini" })).toEqual({ ok: false, error: "Provider returned HTTP 402" });
   });
 
   it("openrouter: ignores a trailing slash on the base URL", async () => {
     server.use(http.post("https://openrouter.ai/api/v1/chat/completions", () => HttpResponse.json({ choices: [] })));
-    const fields = { apiKey: "k", model: "m", baseUrl: "https://openrouter.ai/api/v1/" };
+    const fields = { apiKey: "k", model: "openai/gpt-4o-mini", baseUrl: "https://openrouter.ai/api/v1/" };
     expect(await testProvider("openrouter", fields)).toEqual({ ok: true });
   });
 

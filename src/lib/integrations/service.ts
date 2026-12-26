@@ -1,3 +1,4 @@
+import { approvedModel } from "@/lib/model-policy";
 import { z } from "zod";
 import { mask } from "@/lib/crypto";
 import { type Fields, type Provider, providers } from "./providers";
@@ -12,7 +13,9 @@ export type PutInput = { credentials?: Record<string, string | undefined>; confi
 
 export function putSchema(provider: Provider): z.ZodType<PutInput> {
   const p = providers[provider];
-  return z.object({ credentials: fieldsOf(p.secrets).optional(), config: fieldsOf(p.config).optional() });
+  return z.object({ credentials: fieldsOf(p.secrets).optional(), config: fieldsOf(p.config).optional() })
+    .refine(({config}) => provider !== "openrouter" || !config?.model || approvedModel(config.model),
+      {path:["config","model"], message:"Use an approved explicit language model"});
 }
 
 /** What the browser may see: secrets masked, config as stored. */
