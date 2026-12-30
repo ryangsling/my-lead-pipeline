@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { assistantDefaults, saveAssistant } from "@/lib/agent/store";
 import { db } from "@/lib/db/client";
 import {
-  appointments, assistants, assistantSyncs, calendars, chatProviders, contacts, conversations, deletionLog, embeds, integrations, jobs, livekitAgents, livekitCalls,
+  appointments, assistants, assistantSyncs, calendars, cartesiaAgents, chatProviders, contacts, conversations, deletionLog, embeds, integrations, jobs, livekitAgents, livekitCalls,
   messages, notificationChannels, notificationLog, offeredSlots, phoneNumberChanges, phoneNumbers, rateLimits,
   services, toolReceipts, urgentEvents, vapiAccounts, webhookEvents, workspaces,
 } from "@/lib/db/schema";
@@ -130,6 +130,9 @@ describe("database access as anon", () => {
         workspaceId, assistantId, phoneNumberId: phone.id, vapiPhoneNumberId: phone.vapiPhoneNumberId, vapiAssistantId: "remote",
       });
       await tx.insert(calendars).values({ workspaceId });
+      await tx.insert(cartesiaAgents).values({
+        workspaceId, agentId: "agent_isolation", signingSecretEncrypted: "unused", toolTokenEncrypted: "unused",
+      });
       await tx.insert(chatProviders).values({
         workspaceId, name: "Fixture", baseUrl: "https://example.test", model: "fixture", apiKeyEncrypted: "unused", position: 0,
       });
@@ -150,7 +153,7 @@ describe("database access as anon", () => {
 
       const tables = await tx.execute<{ tablename: string }>(sql`select tablename from pg_tables where schemaname = 'public'`);
       expect(tables.map(({ tablename }) => tablename).sort()).toEqual([
-        "appointments", "assistant_syncs", "assistants", "calendars", "chat_providers", "contacts", "conversations", "deletion_log", "embeds", "integrations",
+        "appointments", "assistant_syncs", "assistants", "calendars", "cartesia_agents", "chat_providers", "contacts", "conversations", "deletion_log", "embeds", "integrations",
         "jobs", "livekit_agents", "livekit_calls", "messages", "notification_channels", "notification_log", "offered_slots", "phone_number_changes", "phone_numbers",
         "rate_limits", "services", "tool_receipts", "urgent_events", "vapi_accounts", "webhook_events", "workspaces",
       ]);
