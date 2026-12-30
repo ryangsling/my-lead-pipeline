@@ -9,7 +9,7 @@ import { getContact, listConversations } from "@/lib/crm/list";
 import { db } from "@/lib/db/client";
 import {
   appointments, assistants, assistantSyncs, calendars, chatProviders, conversations, messages, notificationChannels,
-  notificationLog, services, webhookEvents, workspaces,
+  notificationLog, webhookEvents, workspaces,
 } from "@/lib/db/schema";
 import { listLog } from "@/lib/notifications/channels";
 import { enqueueBookingNew, notifyCallEnded } from "@/lib/notifications/events";
@@ -122,7 +122,8 @@ describe("migrations", () => {
     ]).returning();
     const [owner, foreign] = await db.execute<{ id: string }>(sql`insert into contacts (workspace_id, name, phone_e164)
       values (${a.id}, 'Owner Contact', null), (${b.id}, 'Foreign Contact', '+12025550123') returning id`);
-    const [service] = await db.insert(services).values({ workspaceId: b.id, name: "Foreign Service", durationMin: 60 }).returning();
+    const [service] = await db.execute<{ id: string }>(sql`insert into services (workspace_id, name, duration_min)
+      values (${b.id}, 'Foreign Service', 60) returning id`);
     const [foreignChannel] = await db.insert(notificationChannels).values([
       { workspaceId: b.id, type: "telegram", target: "foreign-recipient", events: ["booking_new"] },
       { workspaceId: a.id, type: "telegram", target: "owner-recipient", events: ["booking_new", "call_no_booking"] },
