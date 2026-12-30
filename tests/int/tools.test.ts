@@ -7,6 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db/client";
 import { appointments, calendars, contacts, conversations, jobs, offeredSlots, services, workspaces } from "@/lib/db/schema";
+import { notificationChannels, notificationLog } from "@/lib/db/schema";
+import { enqueueCallEnded } from "@/lib/notifications/events";
+import { listLeads } from "@/lib/crm/inbox";
 import { runTool, type ToolContext } from "@/lib/tools/run";
 import { google, googleServer, seedWorld, slot, startGoogle } from "./helpers/world";
 
@@ -329,4 +332,38 @@ it("uses a cached offer, then refreshes busy time before booking with one OAuth 
   } finally {
     googleServer.resetHandlers();
   }
+});
+
+it.each(["chat", "phone", "web_voice"] as const)("records a request without a calendar write in request-only mode for %s", async channel => {
+  ctx.channel = channel;
+  const args = await booking(slot(2, 10).toISO()!);
+  await db.update(calendars).set({ publicBookingRequestOnly: true }).where(eq(calendars.workspaceId, workspaceId));
+  const reply = await runTool("book_appointment", args, ctx);
+  expect(reply.data).toMatchObject({ requested: true });
+  expect(await listLeads(workspaceId)).toMatchObject([{ priority: 2, status: "new", service: "Cut" }]);
+  expect(await db.select().from(appointments)).toHaveLength(0);
+  expect(google.calls).not.toContain("insert");
+});
+
+it("preserves a preferred time when Google fails during the recheck", async () => {
+  const args = await booking(slot(2, 10).toISO()!);
+  google.failFreeBusy = true;
+  const reply = await runTool("book_appointment", args, ctx);
+  expect(reply.result).toContain("Nothing is booked yet");
+  expect(await listLeads(workspaceId)).toMatchObject([{ preferred: expect.stringContaining("10:00") }]);
+  expect(await db.select().from(appointments)).toHaveLength(0);
+});
+
+it.each(["phone", "chat"] as const)("queues one %s lead alert even on retry and call end", async channel => {
+  ctx.channel = channel;
+  ctx.defer = () => {};
+  await db.insert(notificationChannels).values({ workspaceId, type: "telegram", target: "test", events: ["lead_captured"] });
+  const args = { name: "Ada", phone: "07700 900123", reason: "Call back" };
+  await runTool("capture_lead", args, ctx);
+  expect(await db.select().from(notificationLog)).toMatchObject([{ status: "pending", event: "lead_captured",
+    payload: { summary: "Call back", phone: "+447700900123" } }]);
+  await runTool("capture_lead", args, ctx);
+  await enqueueCallEnded(workspaceId, ctx.conversationId!);
+  expect(await db.select().from(notificationLog)).toHaveLength(1);
+  expect(await listLeads(workspaceId)).toHaveLength(1);
 });

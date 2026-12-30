@@ -15,7 +15,7 @@ test("admin can order providers, pause a fallback and save a phone draft locally
     await page.getByLabel("Email").fill(process.env.E2E_ADMIN_EMAIL!);
     await page.getByLabel("Password").fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/w\//);
+    await page.waitForURL(url => url.pathname === "/" || url.pathname === "/workspaces/new");
     await page.goto(`/w/${slug}/agent/livekit`);
     await page.getByLabel("Enable LiveKit").check();
     await page.getByRole("button",{name:"Add language model"}).click();

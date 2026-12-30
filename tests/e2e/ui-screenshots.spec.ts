@@ -20,7 +20,7 @@ for (const size of sizes) {
     await page.getByLabel("Email").fill(process.env.E2E_ADMIN_EMAIL!);
     await page.getByLabel("Password").fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole("button", { name: "Sign in" }).click();
-    await page.waitForURL(/\/w\//);
+    await page.waitForURL(url => url.pathname === "/" || url.pathname === "/workspaces/new");
 
     const pages = [
       ["dashboard", "", "Dashboard"],

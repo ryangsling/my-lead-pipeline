@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/admin-display";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listAppointments } from "@/lib/booking/list";
+import { clientActivity } from "@/lib/crm/inbox";
 import { channelLabel } from "@/lib/crm/format";
 import { listConversations } from "@/lib/crm/list";
 import { getWorkspaceBySlug } from "@/lib/workspaces";
@@ -13,7 +14,10 @@ import { getWorkspaceBySlug } from "@/lib/workspaces";
 export default async function WorkspacePage({ params }: PageProps<"/w/[slug]">) {
   const w = await getWorkspaceBySlug((await params).slug);
   if (!w) notFound();
-  const [talks, bookings] = await Promise.all([listConversations(w.id, 5), listAppointments(w.id, 5)]);
+  const [talks, bookings, activity] = await Promise.all([
+    listConversations(w.id, 10), listAppointments(w.id, 200, w.timezone), clientActivity([w.id]),
+  ]);
+  const stats = activity.get(w.id)!;
   const base = `/w/${w.slug}`;
   const when = (date: Date) => DateTime.fromJSDate(date, { zone: w.timezone }).toFormat("ccc d LLL, HH:mm");
 
@@ -27,6 +31,19 @@ export default async function WorkspacePage({ params }: PageProps<"/w/[slug]">) 
         <Link href={`${base}/settings`} className={buttonVariants({ variant: "outline", className: "admin-button gap-2" })}>
           <Settings2 /> Workspace settings
         </Link>
+      </div>
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["Lead inbox", "/inbox", stats.open + " open"],
+          ["Urgent follow-up", "/inbox", stats.urgent + " waiting"],
+          ["Today's visits", "/appointments", bookings.length + " scheduled"],
+          ["Workspace integrations", "/integrations", <StatusBadge key="tests" status={stats.health} />],
+        ].map(([label, suffix, value]) => (
+          <Link key={String(label)} href={base + String(suffix)} className="rounded-xl border bg-card p-4 hover:bg-muted">
+            <p className="text-muted-foreground">{label}</p>
+            <div className="mt-2 text-lg font-medium">{value}</div>
+          </Link>
+        ))}
       </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <Card>
@@ -50,18 +67,18 @@ export default async function WorkspacePage({ params }: PageProps<"/w/[slug]">) 
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><CalendarDays className="size-4 text-[var(--status-info)]" /> Recent appointments</CardTitle>
+            <CardTitle className="flex items-center gap-2"><CalendarDays className="size-4 text-[var(--status-info)]" /> Today’s visits</CardTitle>
           </CardHeader>
           <CardContent>
             {bookings.length ? <ul className="divide-y">
               {bookings.map((item) => <li key={item.id} className="flex min-h-16 items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-medium">{item.service || "Appointment"}</p>
+                  <p className="font-medium">{item.service || "Appointment"}{item.contactName && " · " + item.contactName}</p>
                   <p className="text-muted-foreground">{when(item.startAt)}</p>
                 </div>
                 <StatusBadge status={item.status} />
               </li>)}
-            </ul> : <p className="py-3 text-muted-foreground">No appointments yet.</p>}
+            </ul> : <p className="py-3 text-muted-foreground">No visits scheduled today.</p>}
             <Link className="mt-3 inline-flex min-h-10 items-center gap-2 underline-offset-4 hover:underline" href={`${base}/appointments`}>All appointments <ArrowUpRight className="size-4" /></Link>
           </CardContent>
         </Card>

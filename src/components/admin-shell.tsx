@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Bell, CalendarCheck, CalendarDays, LayoutDashboard, LogOut, MessagesSquare, Plug, Settings, Users } from "lucide-react";
+import { Activity, Bell, CalendarCheck, CalendarDays, Inbox, LayoutDashboard, LogOut, MessagesSquare, Plug, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -16,6 +16,7 @@ import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 
 const navigation = [
   ["Dashboard", "", LayoutDashboard],
+  ["Lead inbox", "/inbox", Inbox],
   ["Conversations", "/conversations", MessagesSquare],
   ["Appointments", "/appointments", CalendarCheck],
   ["Contacts", "/contacts", Users],
@@ -41,6 +42,7 @@ function WorkspaceNavigation({ workspace, items }: { workspace: Workspace; items
           </Link>
           <SidebarTrigger className="md:hidden" aria-label="Close navigation" />
         </div>
+        <Link href="/" className="text-sm text-muted-foreground hover:underline" onClick={() => setOpenMobile(false)}>All clients</Link>
         <WorkspaceSwitcher items={items} current={workspace.slug} onNavigate={() => setOpenMobile(false)} />
       </SidebarHeader>
       <SidebarContent className="px-3">

@@ -115,10 +115,10 @@ export async function bookAppointment(input: BookAppointmentInput, context?: Boo
     conversationId: input.conversationId ?? null,
     notes: input.notes ?? null,
   }).onConflictDoNothing().returning({ id: appointments.id });
-  const reserved = input.publicContact ? await db.transaction(async tx => {
+  const reserved = input.source !== "admin" ? await db.transaction(async tx => {
     const [settings] = await tx.select({ requestOnly: calendars.publicBookingRequestOnly })
       .from(calendars).where(eq(calendars.workspaceId, input.workspaceId)).for("share");
-    return settings?.requestOnly ? null : reserve(tx);
+    return !settings || settings.requestOnly ? null : reserve(tx);
   }) : await reserve(db);
   if (!reserved) return bookingModeChanged;
   if (!reserved.length) return { ok: false, reason: "slot_taken", message: "That slot was just taken." };

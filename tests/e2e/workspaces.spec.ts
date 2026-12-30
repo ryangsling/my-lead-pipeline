@@ -24,7 +24,7 @@ test("signed-out visitors are sent to /login", async ({ page }) => {
 
 test("log in, create, switch, edit and archive a workspace", async ({ page }) => {
   await login(page);
-  await page.waitForURL(/\/(w\/.+|workspaces\/new)$/);
+  await page.waitForURL(url => url.pathname === "/" || url.pathname === "/workspaces/new");
 
   await page.goto("/workspaces/new");
   await page.getByLabel("Name", { exact: true }).fill("E2E Workspace");

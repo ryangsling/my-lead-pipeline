@@ -508,9 +508,13 @@ export const jobs = pgTable("jobs", {
   urgency: text("urgency"),
   callbackWindow: text("callback_window"),
   timezone: text("timezone").notNull(),
+  followUp: text("follow_up", { enum: ["new", "called_back", "lost"] }).notNull().default("new"),
+  assignedTo: text("assigned_to"),
   leadSource: text("lead_source", { enum: ["google", "referral", "yard_sign", "other"] }),
   createdAt: createdAt(),
 }, (t) => [
+  check("jobs_follow_up_check", sql`${t.followUp} in ('new', 'called_back', 'lost')`),
+  index("jobs_workspace_follow_up").on(t.workspaceId, t.followUp, t.createdAt),
   unique("jobs_workspace_conversation").on(t.workspaceId, t.conversationId),
   unique("jobs_workspace_appointment").on(t.workspaceId, t.appointmentId),
   foreignKey({

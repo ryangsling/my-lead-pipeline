@@ -14,7 +14,7 @@ test("add a channel, save it, and see it again after a reload", async ({ page })
   await page.getByLabel("Email").fill(process.env.E2E_ADMIN_EMAIL!);
   await page.getByLabel("Password").fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/(w\/.+|workspaces\/new)$/);
+  await page.waitForURL(url => url.pathname === "/" || url.pathname === "/workspaces/new");
 
   await page.goto("/workspaces/new");
   await page.getByLabel("Name", { exact: true }).fill("E2E Notify");

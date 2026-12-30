@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 const tones: Record<string, string> = {
   booked: "success", confirmed: "success", sent: "success", ok: "success",
-  lead: "info", rescheduled: "info",
+  called_back: "success", booking_request: "info", callback: "warning", new: "info", lead: "info", rescheduled: "info",
   urgent: "danger", failed: "danger",
   pending: "warning", no_show: "warning",
 };

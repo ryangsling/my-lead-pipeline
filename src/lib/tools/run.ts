@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import { getOpenSlots, type BookingContext, type BookingService, type OpenSlot } from "@/lib/booking/availability";
@@ -6,8 +6,9 @@ import { coverageError, siteFields, type ServiceArea } from "@/lib/booking/cover
 import { getWorkspaceCalendar } from "@/lib/google/calendar";
 import { bookAppointment } from "@/lib/booking/book";
 import { upsertContact, type UpsertContactInput } from "@/lib/crm/contacts";
+import { captureRequest } from "@/lib/crm/capture";
 import { notifyUrgent } from "@/lib/notifications/urgent";
-import { intakeFields, saveJob } from "@/lib/crm/jobs";
+import { intakeFields } from "@/lib/crm/jobs";
 import { db } from "@/lib/db/client";
 import { conversations, offeredSlots, services, workspaces } from "@/lib/db/schema";
 import { lockPrivacy } from "@/lib/privacy/scope";
@@ -58,7 +59,6 @@ const schemas = {
 type Env = { area: ServiceArea; country: string; zone: string; now: DateTime; say: (text: string, data?: unknown) => ToolResult };
 
 const BAD_PHONE = "That phone number does not look right. Could you say it again, with the area code?";
-const BOOKING_CALENDAR_ERROR = "I could not save that to the calendar, so nothing is booked yet. I can take your details and the team will call you back.";
 const NO_CALENDAR = "I cannot check the calendar right now. I can take your details and the team will call you back.";
 const CALL_UNAVAILABLE = "I cannot save your details for this call. Please call back.";
 
@@ -171,7 +171,18 @@ async function bookAppointmentTool(args: z.infer<typeof schemas.book_appointment
   if (!contact.ok) return say(BAD_PHONE);
 
   const booking = await bookingContext(ctx, found.service, zone);
-  if (!booking) return say(BOOKING_CALENDAR_ERROR);
+  const savePreference = async () => {
+    if (!ctx.conversationId) return say(CALL_UNAVAILABLE);
+    const preferred = DateTime.fromJSDate(slot.start, { zone }).toFormat("ccc d LLL yyyy, HH:mm ZZZZ");
+    await captureRequest({
+      workspaceId: ctx.workspaceId, conversationId: ctx.conversationId, contactId: contact.id, timezone: zone,
+      intake: { ...args, job_type: found.service!.name, problem: args.problem ?? args.notes, callback_window: preferred },
+      booking: true,
+    }, ctx.defer);
+    return say("I saved your preferred time as a request. Nothing is booked yet. The team will confirm with you.",
+      { requested: true, preferred });
+  };
+  if (!booking) return savePreference();
   const result = await bookAppointment({
     workspaceId: ctx.workspaceId,
     serviceId: found.service.id,
@@ -193,9 +204,7 @@ async function bookAppointmentTool(args: z.infer<typeof schemas.book_appointment
   }
 
   if (result.reason === "pending" || result.reason === "outside_area" || result.reason === "missing_location") return say(result.message);
-  if (result.reason === "calendar_error") {
-    return say(BOOKING_CALENDAR_ERROR);
-  }
+  if (result.reason === "calendar_error" || result.reason === "booking_mode_changed") return savePreference();
   const requested = DateTime.fromJSDate(slot.start, { zone });
   const from = (requested.isValid && requested > now ? requested : now).toISODate() as string;
   const nearby = await freeSlots(ctx, booking, zone, from, DateTime.fromISO(from, { zone }).plus({ days: 7 }).toISODate() as string);
@@ -213,14 +222,10 @@ async function captureLead(args: z.infer<typeof schemas.capture_lead>, ctx: Tool
     if (["urgent", "emergency"].includes(args.urgency?.toLowerCase() ?? "")) {
       return urgentReply(await notifyUrgent(ctx.workspaceId, ctx.conversationId, contact.id, zone, intake, ctx.defer), say);
     }
-    await saveJob({ workspaceId: ctx.workspaceId, conversationId: ctx.conversationId, contactId: contact.id, timezone: zone,
-      intake });
-    const details = JSON.stringify({ reason: args.reason, preferred_time: args.preferred_time });
-    await db
-      .update(conversations)
-      .set({ outcome: sql`case when ${conversations.outcome} in ('urgent', 'booked') then ${conversations.outcome} else 'lead' end`, contactId: contact.id, structured: sql`${conversations.structured} || ${details}::jsonb` })
-      .where(and(eq(conversations.id, ctx.conversationId), eq(conversations.workspaceId, ctx.workspaceId)));
-  }
+    await captureRequest({
+      workspaceId: ctx.workspaceId, conversationId: ctx.conversationId, contactId: contact.id, timezone: zone, intake,
+    }, ctx.defer);
+  } else return say(CALL_UNAVAILABLE);
   return say("Saved, the team will call you.");
 }
 

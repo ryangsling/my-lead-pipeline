@@ -202,9 +202,9 @@ export function BookingForm({ workspaceId, initial, notice }: { workspaceId: str
           <div className="grid gap-1">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={requestOnly} onChange={(event) => setRequestOnly(event.target.checked)} aria-describedby="request-only-help" />
-              Accept public booking requests only
+              Require confirmation for booking requests
             </label>
-            <p id="request-only-help" className="text-sm text-muted-foreground">Visitors can request a preferred time for your team to confirm. The time stays available on the calendar.</p>
+            <p id="request-only-help" className="text-sm text-muted-foreground">Forms, chat and voice collect a preferred time for your team to confirm. The time stays available on the calendar.</p>
           </div>
           <div className="flex items-center gap-3">
             <Button type="button" size="sm" onClick={saveSettings}>Save calendar and hours</Button>
