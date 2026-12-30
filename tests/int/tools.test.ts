@@ -367,3 +367,11 @@ it.each(["phone", "chat"] as const)("queues one %s lead alert even on retry and 
   expect(await db.select().from(notificationLog)).toHaveLength(1);
   expect(await listLeads(workspaceId)).toHaveLength(1);
 });
+
+it("a request-only service cannot be booked directly by an agent", async () => {
+  const args = await booking(slot(2, 10).toISO()!);
+  await db.update(services).set({ requestOnly: true }).where(eq(services.workspaceId, workspaceId));
+  expect((await runTool("book_appointment", args, ctx)).data).toMatchObject({ requested: true });
+  expect(await db.select().from(appointments)).toHaveLength(0);
+  expect(await listLeads(workspaceId)).toHaveLength(1);
+});

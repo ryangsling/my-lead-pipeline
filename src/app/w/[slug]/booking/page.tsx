@@ -35,6 +35,7 @@ export default async function BookingPage({ params, searchParams }: PageProps<"/
             id: s.id,
             name: s.name,
             visitKind: s.visitKind,
+            requestOnly: s.requestOnly,
             durationMin: s.durationMin,
             bufferMin: s.bufferMin,
             priceText: s.priceText ?? "",

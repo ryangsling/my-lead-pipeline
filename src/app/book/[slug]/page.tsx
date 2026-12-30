@@ -24,7 +24,7 @@ export default async function BookPage({ params }: PageProps<"/book/[slug]">) {
   const [embed] = await db.select({ publicKey: embeds.publicKey, requestOnly: calendars.publicBookingRequestOnly })
     .from(embeds).leftJoin(calendars, eq(calendars.workspaceId, embeds.workspaceId)).where(eq(embeds.workspaceId, w.id));
   const list = await db
-    .select({ id: services.id, name: services.name, durationMin: services.durationMin, visitKind: services.visitKind, priceText: services.priceText })
+    .select({ id: services.id, name: services.name, durationMin: services.durationMin, visitKind: services.visitKind, requestOnly: services.requestOnly, priceText: services.priceText })
     .from(services)
     .where(and(eq(services.workspaceId, w.id), eq(services.active, true)))
     .orderBy(services.name);

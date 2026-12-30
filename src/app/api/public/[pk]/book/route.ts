@@ -1,3 +1,4 @@
+import { requestOnly } from "@/lib/booking/mode";
 import { after } from "next/server";
 import { z } from "zod";
 import { errorResponse, fieldErrors } from "@/lib/api";
@@ -44,11 +45,12 @@ export async function POST(request: Request, { params }: RouteContext<"/api/publ
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return errorResponse(422, "Invalid request", fieldErrors(parsed.error));
   const input = parsed.data;
-  if (input.requireRequestOnly && !target.requestOnly) return bookingError(bookingModeChanged);
+  const needsReview = await requestOnly(target.workspaceId, input.serviceId);
+  if (input.requireRequestOnly && !needsReview) return bookingError(bookingModeChanged);
   const phone = normalizePhone(input.phone, target.country);
   if (!phone) return errorResponse(422, "Invalid request", { phone: "That phone number does not look right" });
   const contact = { name: input.name, phone, email: input.email?.toLowerCase() || undefined };
-  if (target.requestOnly) {
+  if (needsReview) {
     const result = await requestBooking({ ...input, workspaceId: target.workspaceId, slug: target.slug, contact, intake: input });
     if (!result.ok) return bookingError(result);
     after(() => deliverNotifications(result.deliveries));

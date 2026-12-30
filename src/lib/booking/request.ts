@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { requestOnly } from "./mode";
 import { upsertContact } from "@/lib/crm/contacts";
 import { saveJob, type JobIntake } from "@/lib/crm/jobs";
 import { db } from "@/lib/db/client";
-import { calendars, conversations } from "@/lib/db/schema";
+import { conversations } from "@/lib/db/schema";
 import { env } from "@/lib/env";
 import { enqueue } from "@/lib/notifications/send";
 import { bookingModeChanged, validateBooking, type BookAppointmentInput } from "./book";
@@ -26,9 +26,7 @@ export async function requestBooking(input: {
   const when = `${start.toFormat("ccc d LLL yyyy, HH:mm")} (${offset ?? calendar.timezone})`;
 
   return db.transaction(async tx => {
-    const [settings] = await tx.select({ requestOnly: calendars.publicBookingRequestOnly })
-      .from(calendars).where(eq(calendars.workspaceId, workspaceId)).for("share");
-    if (!settings?.requestOnly) return bookingModeChanged;
+    if (!await requestOnly(workspaceId, service.id, tx)) return bookingModeChanged;
 
     const person = await upsertContact({ workspaceId, source: "form", ...contact }, undefined, tx);
     if (!person.ok) throw new Error("Invalid contact on a public booking request");

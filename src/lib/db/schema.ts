@@ -183,6 +183,7 @@ export const services = pgTable("services", {
   workspaceId: workspaceId(),
   name: text("name").notNull(),
   visitKind: text("visit_kind", { enum: ["standard", "estimate"] }).notNull().default("standard"),
+  requestOnly: boolean("request_only").notNull().default(true),
   durationMin: integer("duration_min").notNull(),
   bufferMin: integer("buffer_min").notNull().default(0),
   priceText: text("price_text"),

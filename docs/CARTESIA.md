@@ -20,3 +20,5 @@ Use a returned slot_id from the same call. Read back the caller's details and ob
 Inbound calls require a signed call_initiation and expire for tool use after 30 minutes. Playground and web previews can leave post-call history but cannot run these tools. The Hub stores encrypted webhook bodies, conversation text, tool receipts and the alert log. Contact deletion and retention remove local call data. Cartesia-side deletion must be handled separately.
 
 References: [Webhooks](https://docs.cartesia.ai/agents/webhooks), [tools](https://docs.cartesia.ai/agents/webhook-tools), [dynamic variables](https://docs.cartesia.ai/agents/dynamic-variables).
+
+After migration 0023, a confirmed visit requires all three settings to agree. In Booking, disable workspace request-only mode and uncheck Request only for the tested service. Then opt that service into confirmed bookings on the Cartesia screen. Other services can remain request-only.

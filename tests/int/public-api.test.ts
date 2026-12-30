@@ -411,3 +411,11 @@ describe("public request-only mode", () => {
     expect(google.calls).toEqual([]);
   });
 });
+
+it("new services collect requests even with instant booking enabled on the calendar", async () => {
+  const [added] = await db.insert(services).values({ workspaceId, name: "Pump-out", durationMin: 60 }).returning();
+  expect(added.requestOnly).toBe(true);
+  const response = await book(details(slot(2, 10).toISO()!, { serviceId: added.id }));
+  expect(await response.json()).toMatchObject({ status: "requested" });
+  expect(await db.select().from(appointments)).toHaveLength(0);
+});

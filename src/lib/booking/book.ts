@@ -1,9 +1,10 @@
+import { requestOnly } from "./mode";
 import { and, eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { z } from "zod";
 import { intakeFields, type JobIntake } from "@/lib/crm/jobs";
 import { db } from "@/lib/db/client";
-import { appointments, calendars, services, workspaces, type CalendarOperation } from "@/lib/db/schema";
+import { appointments, services, workspaces, type CalendarOperation } from "@/lib/db/schema";
 import { getWorkspaceCalendar } from "@/lib/google/calendar";
 import { getOpenSlots, type BookingContext } from "./availability";
 import { coverageError, validZip, type Site, type ServiceArea } from "./coverage";
@@ -116,9 +117,7 @@ export async function bookAppointment(input: BookAppointmentInput, context?: Boo
     notes: input.notes ?? null,
   }).onConflictDoNothing().returning({ id: appointments.id });
   const reserved = input.source !== "admin" ? await db.transaction(async tx => {
-    const [settings] = await tx.select({ requestOnly: calendars.publicBookingRequestOnly })
-      .from(calendars).where(eq(calendars.workspaceId, input.workspaceId)).for("share");
-    return !settings || settings.requestOnly ? null : reserve(tx);
+    return await requestOnly(input.workspaceId, input.serviceId, tx) === false ? reserve(tx) : null;
   }) : await reserve(db);
   if (!reserved) return bookingModeChanged;
   if (!reserved.length) return { ok: false, reason: "slot_taken", message: "That slot was just taken." };

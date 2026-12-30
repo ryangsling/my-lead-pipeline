@@ -126,7 +126,7 @@ export async function seedWorld() {
     maxDaysAhead: 30,
   });
   await saveIntegration("google", ws.id, { refreshToken: "rt" }, {});
-  const [svc] = await db.insert(services).values({ workspaceId: ws.id, name: "Cut", durationMin: 60, bufferMin: 0 }).returning();
+  const [svc] = await db.insert(services).values({ workspaceId: ws.id, name: "Cut", requestOnly: false, durationMin: 60, bufferMin: 0 }).returning();
   return { workspaceId: ws.id, serviceId: svc.id };
 }
 

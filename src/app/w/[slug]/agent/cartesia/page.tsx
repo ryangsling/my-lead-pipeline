@@ -78,9 +78,9 @@ export default async function CartesiaPage({ params, searchParams }: PageProps<"
         {config && <Card>
           <CardHeader><CardTitle>Confirmed bookings</CardTitle></CardHeader>
           <CardContent className="grid gap-3">
-            <p>Leave services unchecked to collect requests. Enable each service only after a successful calendar test.</p>
+            <p>Leave services unchecked to collect requests. Enable each service only after a successful calendar test. The Booking page can still require manual confirmation.</p>
             {services.filter(s => s.active).map(s => <label key={s.id} className="flex items-center gap-2">
-              <input type="checkbox" name="service" value={s.id} defaultChecked={config.confirmedServices.includes(s.id)} />{s.name}
+              <input type="checkbox" name="service" value={s.id} defaultChecked={config.confirmedServices.includes(s.id)} />{s.name}{s.requestOnly && " (request only in Booking)"}
             </label>)}
             {(!calendar?.googleCalendarId || calendar.publicBookingRequestOnly) &&
               <Link href={base + "/booking"} className="underline">Check calendar connection and workspace request-only mode before confirming visits.</Link>}

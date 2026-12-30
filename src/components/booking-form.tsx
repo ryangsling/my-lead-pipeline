@@ -18,7 +18,7 @@ const days = [
 ] as const;
 
 type Hours = Record<string, { open: string; close: string } | null | undefined>;
-type Service = { id?: string; name: string; visitKind: "standard" | "estimate"; durationMin: number; bufferMin: number; priceText: string; active: boolean };
+type Service = { requestOnly: boolean; id?: string; name: string; visitKind: "standard" | "estimate"; durationMin: number; bufferMin: number; priceText: string; active: boolean };
 type CalendarOption = { id: string; summary: string; primary: boolean };
 
 type Initial = {
@@ -36,7 +36,8 @@ type Initial = {
 async function send(url: string, body: unknown) {
   const res = await fetch(url, { method: "PUT", body: JSON.stringify(body) });
   const data = await res.json();
-  return res.ok ? null : ((data.fields && Object.values(data.fields)[0]) as string | undefined) ?? data.error ?? "Save failed";
+  if (res.ok) return { services: data.services as Service[] | undefined };
+  return { error: ((data.fields && Object.values(data.fields)[0]) as string | undefined) ?? data.error ?? "Save failed" };
 }
 
 export function BookingForm({ workspaceId, initial, notice }: { workspaceId: string; initial: Initial; notice: string }) {
@@ -62,7 +63,7 @@ export function BookingForm({ workspaceId, initial, notice }: { workspaceId: str
 
   async function saveSettings() {
     setSettingsMessage("Saving...");
-    const error = await send(`/api/workspaces/${workspaceId}/booking`, {
+    const { error } = await send(`/api/workspaces/${workspaceId}/booking`, {
       googleCalendarId: calendarId || null,
       workingHours: hours,
       slotStepMin: step,
@@ -75,7 +76,8 @@ export function BookingForm({ workspaceId, initial, notice }: { workspaceId: str
 
   async function saveServices() {
     setServicesMessage("Saving...");
-    const error = await send(`/api/workspaces/${workspaceId}/services`, { services: list });
+    const { error, services } = await send(`/api/workspaces/${workspaceId}/services`, { services: list });
+    if (services) setList(services.map(s => ({ ...s, priceText: s.priceText ?? "" })));
     setServicesMessage(error ?? "Saved");
   }
 
@@ -140,10 +142,16 @@ export function BookingForm({ workspaceId, initial, notice }: { workspaceId: str
                 <Label htmlFor={`price-${i}`}>Price</Label>
                 <Input id={`price-${i}`} value={s.priceText} onChange={(e) => setService(i, { priceText: e.target.value })} />
               </div>
-              <label className="flex items-center gap-2 pb-1 text-sm">
-                <input type="checkbox" checked={s.active} onChange={(e) => setService(i, { active: e.target.checked })} />
-                Active
-              </label>
+              <div className="grid gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={s.requestOnly} onChange={(e) => setService(i, { requestOnly: e.target.checked })} />
+                  Request only
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={s.active} onChange={(e) => setService(i, { active: e.target.checked })} />
+                  Active
+                </label>
+              </div>
             </div>
           ))}
           <div className="flex items-center gap-3">
@@ -151,11 +159,11 @@ export function BookingForm({ workspaceId, initial, notice }: { workspaceId: str
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setList((c) => [...c, { name: "", visitKind: "standard", durationMin: 30, bufferMin: 0, priceText: "", active: true }])}
+              onClick={() => setList((c) => [...c, { name: "", visitKind: "standard", requestOnly: true, durationMin: 30, bufferMin: 0, priceText: "", active: true }])}
             >
               Add service
             </Button>
-            <Button type="button" size="sm" onClick={saveServices}>Save services</Button>
+            <Button type="button" size="sm" disabled={servicesMessage === "Saving..."} onClick={saveServices}>Save services</Button>
             {servicesMessage && <span className="text-sm">{servicesMessage}</span>}
           </div>
         </CardContent>

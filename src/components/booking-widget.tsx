@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
-type Service = { id: string; name: string; visitKind: "standard" | "estimate"; durationMin: number; priceText: string | null };
+type Service = { requestOnly: boolean; id: string; name: string; visitKind: "standard" | "estimate"; durationMin: number; priceText: string | null };
 type Slot = { start: string; end: string; repeatedTimeOffset?: string };
 type Site = { zip: string; city: string; address: string };
 type Confirmation = { slot: Slot; reference: string };
@@ -34,11 +34,12 @@ function calendarLink(business: string, service: string, { slot, reference }: Co
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join("\r\n"))}`;
 }
 
-export function BookingWidget({ publicKey, timezone, services, restricted, businessName, requestOnly }: {
+export function BookingWidget({ publicKey, timezone, services, restricted, businessName, requestOnly: workspaceRequestOnly }: {
   publicKey: string; timezone: string; services: Service[]; restricted: boolean; businessName: string; requestOnly: boolean;
 }) {
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const [service, setService] = useState<Service | null>(null);
+  const requestOnly = workspaceRequestOnly || service?.requestOnly;
   const [slots, setSlots] = useState<Slot[] | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Slot | null>(null);
