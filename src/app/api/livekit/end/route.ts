@@ -4,7 +4,7 @@ import { db } from "@/lib/db/client";
 import { conversations, jobs, livekitCalls, messages } from "@/lib/db/schema";
 import { authenticate, dispatch } from "@/lib/livekit/auth";
 import { session } from "@/lib/livekit/config";
-import { lockCall } from "@/lib/livekit/lock";
+import { lockCall } from "@/lib/voice/lock";
 import { enqueueCallEnded } from "@/lib/notifications/events";
 import { deliverNotifications } from "@/lib/notifications/send";
 import { lockPrivacy } from "@/lib/privacy/scope";

@@ -17,6 +17,7 @@ import { inPartOfDay, reference, spokenList, spokenTime, todayLine, type PartOfD
 type ToolWorkspace = ServiceArea & { timezone: string; country: string };
 export type ToolContext = {
   workspace?: ToolWorkspace;
+  confirmedServices?: string[];
   workspaceId: string;
   conversationId: string | null;
   channel: "phone" | "web_voice" | "chat";
@@ -182,7 +183,7 @@ async function bookAppointmentTool(args: z.infer<typeof schemas.book_appointment
     return say("I saved your preferred time as a request. Nothing is booked yet. The team will confirm with you.",
       { requested: true, preferred });
   };
-  if (!booking) return savePreference();
+  if (!booking || (ctx.confirmedServices && !ctx.confirmedServices.includes(found.service.id))) return savePreference();
   const result = await bookAppointment({
     workspaceId: ctx.workspaceId,
     serviceId: found.service.id,

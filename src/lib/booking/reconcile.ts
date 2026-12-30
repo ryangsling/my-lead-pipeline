@@ -89,9 +89,9 @@ async function applyOperation(workspaceId: string, id: string, expected: Calenda
         workspaceId, appointmentId: id, conversationId: a.conversationId, contactId,
         timezone: op.timezone, intake: op.intake,
       }, tx);
-      if (a.conversationId) await tx.update(conversations).set({ outcome: "booked", contactId: a.contactId })
-        .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, a.conversationId)));
-      if (a.source === "form" || a.source === "chat") await enqueueBookingNew(workspaceId, id, {}, tx);
+      const [call] = a.conversationId ? await tx.update(conversations).set({ outcome: "booked", contactId: a.contactId })
+        .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, a.conversationId))).returning({ externalId: conversations.externalId }) : [];
+      if (a.source === "form" || a.source === "chat" || call?.externalId?.startsWith("cartesia:")) await enqueueBookingNew(workspaceId, id, {}, tx);
     }
     return { ok: true, appointment: saved };
   });

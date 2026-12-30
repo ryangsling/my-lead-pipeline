@@ -21,6 +21,7 @@ export type UpsertContactResult = { ok: true; id: string } | { ok: false; error:
 export function normalizePhone(phone: string, country: string): string | null {
   const parsed = parsePhoneNumberFromString(phone, country as CountryCode);
   if (!parsed) return null;
+  if (parsed.countryCallingCode === "1" && !/^[2-9]\d{2}[2-9]\d{6}$/.test(parsed.nationalNumber)) return null;
   return parsed.isValid() || (parsed.isPossible() && parsed.nationalNumber.length >= 8) ? parsed.number : null;
 }
 

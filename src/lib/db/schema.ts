@@ -598,3 +598,14 @@ export const livekitCalls = pgTable("livekit_calls", {
   foreignKey({ columns: [t.workspaceId, t.conversationId], foreignColumns: [conversations.workspaceId, conversations.id] }).onDelete("cascade"),
   index("livekit_calls_activity").on(t.workspaceId, t.heartbeatAt.desc()),
 ]);
+
+export const cartesiaAgents = pgTable("cartesia_agents", {
+  workspaceId: workspaceId().primaryKey(),
+  agentId: text("agent_id").notNull().unique(),
+  signingSecretEncrypted: text("signing_secret_encrypted").notNull(),
+  toolTokenEncrypted: text("tool_token_encrypted").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  confirmedServices: uuid("confirmed_services").array().notNull().default(sql`'{}'`),
+  testedAt: timestamp("tested_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();

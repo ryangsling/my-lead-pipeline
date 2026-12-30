@@ -30,6 +30,7 @@ export default async function AgentPage({ params }: PageProps<"/w/[slug]/agent">
   return (
     <>
       <h1 className="mb-4 text-xl font-medium">Agent for {w.name}</h1>
+      <Link className="mb-4 mr-5 inline-block underline" href={`/w/${w.slug}/agent/cartesia`}>Cartesia settings and status</Link>
       <Link className="mb-4 inline-block underline" href={`/w/${w.slug}/agent/livekit`}>LiveKit settings and status</Link>
       {voiceConfig.safeParse(livekit?.config).data?.enabled && <LiveKitTestCall key={w.id} workspaceId={w.id} />}
       <AgentForm

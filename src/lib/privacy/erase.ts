@@ -209,6 +209,10 @@ async function eraseWorkspace(
     for (const [callId, assistantIds] of calls) {
       // Hub browser sessions have local receipts but no Vapi call to erase.
       if (callId.startsWith("livekit:")) continue;
+      if (callId.startsWith("cartesia:")) {
+        await localAudit(tx, workspaceId, callId, reason, now);
+        continue;
+      }
       const target: VapiEraseTarget = { callId, assistantIds: [...assistantIds] };
       await tx.insert(deletionLog).values({
         workspaceId, requestId, kind: "vapi", subjectKey: privacyKey(workspaceId, "vapi", callId), reason, status: "pending",
@@ -216,7 +220,7 @@ async function eraseWorkspace(
       }).onConflictDoNothing();
     }
     if (calls.size) await tx.delete(webhookEvents).where(and(eq(webhookEvents.workspaceId, workspaceId),
-      eq(webhookEvents.source, "livekit"), inArray(webhookEvents.callId, [...calls.keys()])));
+      inArray(webhookEvents.source, ["livekit", "cartesia"]), inArray(webhookEvents.callId, [...calls.keys()])));
     if (calls.size) await tx.delete(toolReceipts)
       .where(and(eq(toolReceipts.workspaceId, workspaceId), inArray(toolReceipts.callId, [...calls.keys()])));
     if (receiptIds.length) await tx.delete(webhookEvents).where(and(eq(webhookEvents.workspaceId, workspaceId), inArray(webhookEvents.id, receiptIds)));
