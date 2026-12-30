@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { notificationChannels, notificationLog } from "@/lib/db/schema";
@@ -46,7 +46,7 @@ export async function saveChannels(workspaceId: string, input: ChannelsInput) {
 }
 
 /** Newest first, with the channel it went to. */
-export function listLog(workspaceId: string, limit = 50) {
+export function listLog(workspaceId: string, limit = 50, keys?: string[]) {
   return db
     .select({
       id: notificationLog.id,
@@ -62,7 +62,14 @@ export function listLog(workspaceId: string, limit = 50) {
     .from(notificationLog)
     .leftJoin(notificationChannels, and(eq(notificationChannels.workspaceId, notificationLog.workspaceId),
       eq(notificationChannels.id, notificationLog.channelId)))
-    .where(eq(notificationLog.workspaceId, workspaceId))
+    .where(and(eq(notificationLog.workspaceId, workspaceId), keys ? inArray(notificationLog.dedupeKey, keys) : undefined))
     .orderBy(desc(notificationLog.createdAt))
     .limit(limit);
+}
+
+export function conversationAlerts(workspaceId: string, conversationId: string, appointmentId?: string | null) {
+  const keys = ["urgent_callback", "urgent_callback_escalation", "lead_captured", "call_no_booking", "form_submitted"]
+    .map(event => event + ":" + conversationId);
+  if (appointmentId) keys.push("booking_new:" + appointmentId, "booking_cancelled:" + appointmentId);
+  return listLog(workspaceId, 50, keys);
 }

@@ -13,3 +13,9 @@ The booking confirmation setting applies to the public form, voice and chat. A v
 Subscribe a workspace notification channel to Lead captured for routine phone and chat alerts. Urgent callbacks and form submissions have separate subscriptions. Run the sweep for retry delivery. No Make scenario is required.
 
 This branch does not change external agent bindings. Calls made to a provider that still sends tools to a separate demo site will not appear here.
+
+## Service controls and alert history
+
+Migration 0023 preserves existing service behavior and sets new and cloned services to request-only. In Booking, leave Request only selected until you test the calendar. Workspace-wide request mode takes precedence. Cartesia additionally requires the service to be enabled on the agent's settings page. A public form that was opened in request mode cannot silently switch to an instant booking.
+
+Open a conversation from Lead inbox to see associated owner alerts, attempts, local timestamps and recorded delivery errors. Sent means the notification transport accepted the alert. It does not verify that a person saw it.

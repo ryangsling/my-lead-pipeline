@@ -10,6 +10,7 @@ import { encrypt } from "@/lib/crypto";
 import { db } from "@/lib/db/client";
 import { appointments, calendars, cartesiaAgents, conversations, deletionLog, jobs, messages, notificationChannels,
   notificationLog, services, webhookEvents, workspaces } from "@/lib/db/schema";
+import { conversationAlerts } from "@/lib/notifications/channels";
 import { deleteContact } from "@/lib/privacy/erase";
 import { google, googleServer, seedWorld, slot, startGoogle } from "./helpers/world";
 
@@ -64,6 +65,9 @@ async function finish(outcome: string, alert: string) {
   expect(await db.select().from(jobs)).toHaveLength(1);
   expect(await db.select().from(messages)).toHaveLength(2);
   expect(await db.select().from(notificationLog)).toMatchObject([{ event: alert, status: "sent" }]);
+  const [lead] = await db.select().from(jobs);
+  expect(await conversationAlerts(workspaceId, lead.conversationId!, lead.appointmentId)).toMatchObject([{ event: alert }]);
+  expect(await conversationAlerts(crypto.randomUUID(), lead.conversationId!, lead.appointmentId)).toEqual([]);
   expect((await tool("capture_lead", contact)).status).toBe(409);
 }
 

@@ -11,6 +11,7 @@ import { requireAdmin, requireAdminOrRedirect } from "@/lib/auth";
 import { channelLabel, duration, money } from "@/lib/crm/format";
 import { getConversationJob } from "@/lib/crm/jobs";
 import { getConversation } from "@/lib/crm/list";
+import { conversationAlerts } from "@/lib/notifications/channels";
 import { acknowledgeUrgent, getUrgentEvent } from "@/lib/notifications/urgent";
 import { getWorkspaceBySlug } from "@/lib/workspaces";
 
@@ -26,6 +27,7 @@ export default async function ConversationPage({ params }: PageProps<"/w/[slug]/
   if (!found) notFound();
   const { conversation: c, contact, messages } = found;
   const [job, urgent] = await Promise.all([getConversationJob(w.id, c.id), getUrgentEvent(w.id, c.id)]);
+  const alerts = await conversationAlerts(w.id, c.id, job?.appointmentId);
   const workspaceId = w.id;
   const conversationId = c.id;
   async function acknowledge() {
@@ -99,6 +101,25 @@ export default async function ConversationPage({ params }: PageProps<"/w/[slug]/
         </CardContent>
       </Card>
 
+      {(job || alerts.length > 0) && <Card>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-medium">Owner alerts</h2>
+          <Link className="underline" href={`/w/${slug}/notifications`}>Notification settings</Link>
+        </CardHeader>
+        <CardContent>
+          {!alerts.length && <p className="text-muted-foreground">No alert recorded for this lead. Check the workspace subscriptions.</p>}
+          <ul className="divide-y">
+            {alerts.map(alert => <li key={alert.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div>
+                <p>{statusLabel(alert.event)} · {statusLabel(alert.type ?? "removed_channel")}</p>
+                <p className="text-muted-foreground">{DateTime.fromJSDate(alert.sentAt ?? alert.createdAt, { zone: w.timezone }).toFormat("d LLL yyyy, HH:mm ZZZZ")} · Attempts {alert.attempts}</p>
+                {alert.error && <p className="break-words text-destructive">{alert.error}</p>}
+              </div>
+              <StatusBadge status={alert.status} />
+            </li>)}
+          </ul>
+        </CardContent>
+      </Card>}
       {jobFields.length > 0 && <Card>
         <CardHeader><h2 className="text-base font-medium">Job details</h2></CardHeader>
         <CardContent>
