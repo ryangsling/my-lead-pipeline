@@ -1,3 +1,4 @@
+import { callName } from "./list";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { appointments, contacts, conversations, integrations, jobs, urgentEvents } from "@/lib/db/schema";
@@ -36,7 +37,7 @@ export async function clientActivity(ids: string[]) {
 
 export function listLeads(workspaceId: string, all = false, page = 1) {
   return db.select({
-    id: jobs.id, createdAt: jobs.createdAt, name: contacts.name, phone: contacts.phoneE164,
+    id: jobs.id, createdAt: jobs.createdAt, name: callName, phone: contacts.phoneE164,
     priority, channel: conversations.channel, conversationId: jobs.conversationId,
     service: sql<string | null>`coalesce(${jobs.jobType}, ${conversations.structured}->>'service')`,
     preferred: sql<string | null>`coalesce(${jobs.callbackWindow}, ${conversations.structured}->>'preferred_time')`,

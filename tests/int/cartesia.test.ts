@@ -1,3 +1,6 @@
+import { listLeads } from "@/lib/crm/inbox";
+import { getConversation, listConversations } from "@/lib/crm/list";
+import { upsertContact } from "@/lib/crm/contacts";
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -291,4 +294,26 @@ it("rejects malformed numbers and placeholder names before review", async () => 
     expect(await (await tool("review_request", { ...details, ...invalid })).json()).toMatchObject({ ready: false });
   }
   expect(await db.select().from(jobs)).toHaveLength(0);
+});
+
+it("shows the confirmed name even if this phone has an old contact name", async () => {
+  const { turns } = await review(details);
+  await upsertContact({ workspaceId, phone: details.phone, name: "Old Name", source: "phone" }, "US");
+  await event("call_ended", { transcript: turns });
+  const [lead] = await listLeads(workspaceId);
+  expect(lead.name).toBe(details.name);
+  expect((await getConversation(workspaceId, lead.conversationId!))?.contact?.name).toBe(details.name);
+  expect((await listConversations(workspaceId))[0].contactName).toBe(details.name);
+});
+
+it("asks for a fictional callback before reading the incoming phone number", async () => {
+  await db.update(cartesiaAgents).set({ spokenReview: true }).where(eq(cartesiaAgents.workspaceId, workspaceId));
+  await event("call_initiation", { telephony_params: { direction: "inbound", from: "+18305550182" } });
+  const args = { ...details, problem: "Simulated sewage backup" };
+  const rejected = await (await tool("review_request", args)).json();
+  expect(rejected.ready).toBe(false);
+  expect(rejected.readback).toContain("fictional");
+  const accepted = await (await tool("review_request", { ...args, phone: "8305550152" })).json();
+  expect(accepted.ready).toBe(true);
+  expect(accepted.readback).toContain("Stop using water");
 });

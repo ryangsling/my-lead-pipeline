@@ -38,7 +38,7 @@ export async function handleTool(request: Request, agent: string, name: string, 
     if (row.agent.spokenReview) {
       if (!conversation || !["check_service", "review_request"].includes(name)) return new Response(null, { status: 403 });
       if (conversation.endedAt) return new Response(null, { status: 409 });
-      return reviewTool(tx, { ...workspace, workspaceId }, name, args);
+      return reviewTool(tx, { ...workspace, workspaceId }, externalId, name, args);
     }
     const tool = voiceTool.safeParse({ name, args });
     if (!tool.success) return Response.json({ error: "Check the required fields and confirmation." }, { status: 400 });

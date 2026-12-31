@@ -3,7 +3,8 @@ import { DateTime, Info } from "luxon";
 import { z } from "zod";
 import { getOpenSlots } from "@/lib/booking/availability";
 import { coverageError, type ServiceArea } from "@/lib/booking/coverage";
-import { services } from "@/lib/db/schema";
+import { decrypt } from "@/lib/crypto";
+import { services, webhookEvents } from "@/lib/db/schema";
 import type { PrivacyTransaction } from "@/lib/privacy/scope";
 import { inPartOfDay } from "@/lib/tools/speak";
 
@@ -60,7 +61,7 @@ async function checkSite(tx: PrivacyTransaction, area: ReviewArea, input: z.infe
 type Check = Pick<Awaited<ReturnType<typeof checkSite>>, "outside" | "urgent" | "calendar">;
 export function notice(check: Check) {
   if (check.outside) return "That is outside our service area. This is an inquiry only.";
-  if (check.urgent) return "This is an urgent demo only. No truck will come.";
+  if (check.urgent) return "Stop using water. Keep children and pets away. Call a local septic company now. This urgent demo cannot send a truck.";
   if (check.calendar === "unavailable") return "I cannot check the calendar right now. This is a request only.";
   if (check.calendar === "full") return "That time is unavailable. This is a request only.";
   return "This is a request only. No visit is booked.";
@@ -74,12 +75,23 @@ export function readback(d: RequestDetails, status: string) {
     d.problem + ".", d.preferred_time && "Preference " + d.preferred_time + ".", "Should I save this demo request?"].filter(Boolean).join(" ");
 }
 
-export async function reviewTool(tx: PrivacyTransaction, area: ReviewArea, name: string, args: unknown) {
+export async function reviewTool(tx: PrivacyTransaction, area: ReviewArea, callId: string, name: string, args: unknown) {
   const parsed = (name === "review_request" ? requestDetails : inquiry).safeParse(args);
   if (!parsed.success) {
     const fields = parsed.error.issues.map(i => i.path.join(".")).join(", ");
     return Response.json({ ready: false, readback: "Please repeat the missing or incorrect details.",
       instruction: "Ask again for " + fields + ". Never use caller ID. Collect ten valid phone digits." });
+  }
+  if ("phone" in parsed.data) {
+    const [init] = await tx.select({ raw: webhookEvents.raw }).from(webhookEvents).where(and(
+      eq(webhookEvents.workspaceId, area.workspaceId), eq(webhookEvents.callId, callId),
+      eq(webhookEvents.eventType, "call_initiation"), eq(webhookEvents.source, "cartesia")));
+    const encrypted = (init?.raw as { encrypted?: string })?.encrypted;
+    const from = encrypted && JSON.parse(decrypt(encrypted)).data.telephony_params?.from;
+    if (from && from.replace(/\D/g, "").slice(-10) === parsed.data.phone) {
+      const readback = "Please say a different, fictional ten-digit callback number for this demo.";
+      return Response.json({ ready: false, readback, instruction: readback + " Never use caller ID. Review again after they answer." });
+    }
   }
   const check = await checkSite(tx, area, parsed.data);
   const status = notice(check);

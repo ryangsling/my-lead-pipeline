@@ -1,6 +1,9 @@
-import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { appointments, contacts, conversations, messages, services } from "@/lib/db/schema";
+
+export const callName = sql<string | null>`coalesce(case when ${conversations.structured}->>'confirmed' = 'true'
+  then ${conversations.structured}->>'name' end, ${contacts.name})`;
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
@@ -62,7 +65,7 @@ export function listConversations(workspaceId: string, limit = 200) {
       costUsd: conversations.costUsd,
       outcome: conversations.outcome,
       summary: conversations.summary,
-      contactName: contacts.name,
+      contactName: callName,
       contactPhone: contacts.phoneE164,
     })
     .from(conversations)
@@ -90,5 +93,7 @@ export async function getConversation(workspaceId: string, id: string) {
     db.select().from(messages)
       .where(and(eq(messages.workspaceId, workspaceId), eq(messages.conversationId, id))).orderBy(asc(messages.createdAt)),
   ]);
+  const review = conversation.structured as { confirmed?: boolean; name?: string };
+  if (contact && review.confirmed && review.name) contact.name = review.name;
   return { conversation, contact, messages: thread };
 }
