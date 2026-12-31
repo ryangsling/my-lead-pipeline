@@ -68,11 +68,12 @@ export function notice(check: Check) {
 }
 
 const spell = (digits: string) => [...digits].map(d => "zero one two three four five six seven eight nine".split(" ")[Number(d)]).join(" ");
+export const reviewQuestion = "Should I save this demo request?";
 export function readback(d: RequestDetails, status: string) {
   const address = d.address.replace(/^\d+/, spell);
   const phone = d.phone.match(/^(...)(...)(....)$/)!.slice(1).map(spell).join(", ");
   return [status, d.name + ".", "Phone " + phone + ".", address + ", " + d.city + ", ZIP " + spell(d.zip) + ".",
-    d.problem + ".", d.preferred_time && "Preference " + d.preferred_time + ".", "Should I save this demo request?"].filter(Boolean).join(" ");
+    d.problem + ".", d.preferred_time && "Preference " + d.preferred_time + ".", reviewQuestion].filter(Boolean).join(" ");
 }
 
 export async function reviewTool(tx: PrivacyTransaction, area: ReviewArea, callId: string, name: string, args: unknown) {
@@ -97,5 +98,5 @@ export async function reviewTool(tx: PrivacyTransaction, area: ReviewArea, callI
   const status = notice(check);
   if (name === "check_service") return Response.json({ ...check, result: status });
   return Response.json({ ...check, ready: true, readback: readback(requestDetails.parse(parsed.data), status),
-    instruction: "Read the full readback verbatim now, then wait for a yes. Nothing has been saved." });
+    instruction: "Play this entire new review now using say_verbatim. For a correction or repeat use confirm_update. Wait for an explicit yes. Any change or repeat request cancels consent. Call review_request again with all current details and play the new review before asking for another yes." });
 }

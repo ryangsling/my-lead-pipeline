@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { coverageError } from "@/lib/booking/coverage";
-import { isBackup, notice, readback, requestDetails, type ReviewArea } from "./review";
+import { isBackup, notice, readback, reviewQuestion, requestDetails, type ReviewArea } from "./review";
 
 export const turn = z.object({
   role: z.string(), text: z.string().nullish(), start_timestamp: z.number().nullish(),
@@ -29,8 +29,14 @@ function spoken(text: string, value: string) {
   return normalized(text).includes(normalized(value));
 }
 
-const veto = /\b(no|not|never|stop|wait|cancel|wrong|incorrect|hold on|actually|except|but|change|instead|correction|don['’]?t|do not|different|scratch that)\b/i;
-const agree = /^\s*(yes|yeah|yep|absolutely|please save (?:it|that)|go ahead and save)\b/i;
+const veto = /\b(no|not|never|stop|wait|cancel|wrong|incorrect|hold on|actually|except|but|change|instead|correction|don['’]?t|do not|different|scratch that|add|update|fix|repeat|read .*?back|readback|one more time|include|make it|new number|replace|revise|meant)\b/i;
+const agree = /^\s*yes\b/i;
+const timing = /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|morning|afternoon|evening|today|tomorrow)\b/gi;
+
+function revisesRequest(text: string) {
+  const words = text.replace(/\b(?:good|great|nice) (?:morning|afternoon|evening)\b/gi, "");
+  return veto.test(words) || /\d/.test(words) || !!words.match(timing);
+}
 
 function spokenPhone(text: string, phone: string) {
   // Match complete numbers, including groups separated by a spoken "pause".
@@ -39,13 +45,24 @@ function spokenPhone(text: string, phone: string) {
   return new RegExp(`\\b1?${pattern}\\b`, "u").test(words);
 }
 
-function callerSupplied(before: string, d: z.infer<typeof requestDetails>) {
+function callerSupplied(history: Turn[], d: z.infer<typeof requestDetails>) {
+  const before = history.filter(t => t.role === "user").map(t => t.text).join(" ");
   const supplied = [d.name, d.address, d.city, d.zip].every(v => spoken(before, v));
   if (!spokenPhone(before, d.phone)) return false;
   if (!supplied || isBackup(before) !== isBackup(d.problem)) return false;
   if (/pump/i.test(d.problem) && !/pump/i.test(before)) return false;
   if (d.preferred_time && !spoken(before, d.preferred_time)) return false;
-  const times = before.match(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|morning|afternoon|evening|today|tomorrow)\b/gi) ?? [];
+  // A new timing preference replaces the one in the previous readback.
+  let times: string[] = [];
+  let afterReadback = false;
+  for (const turn of history) {
+    if (turn.role === "assistant" && turn.text?.includes(reviewQuestion)) afterReadback = true;
+    const words = turn.role === "user" && turn.text?.match(timing);
+    if (!words) continue;
+    if (afterReadback) times = [];
+    times.push(...words);
+    afterReadback = false;
+  }
   return times.every(word => spoken(d.preferred_time ?? "", word));
 }
 
@@ -63,8 +80,7 @@ export function confirmedRequest(turns: Turn[], area: ReviewArea) {
   if (!parsed.success) return;
   const review = parsed.data;
   if (review.urgent !== isBackup(d.problem) || review.readback !== readback(d, notice(review))) return;
-  const before = turns.slice(0,index).filter(t => t.role === "user").map(t => t.text).join(" ");
-  if (!callerSupplied(before,d) || !!coverageError(area,d) !== review.outside) return;
+  if (!callerSupplied(turns.slice(0, index), d) || !!coverageError(area,d) !== review.outside) return;
 
   const after = turns.slice(index + 1).filter(t => t.text?.trim() && ["user","assistant"].includes(t.role));
   const reply = after.findIndex(t => t.role === "user");
@@ -72,6 +88,6 @@ export function confirmedRequest(turns: Turn[], area: ReviewArea) {
   const read = after.slice(0,reply).map(t => t.text).join(" ");
   if (!normalized(read).endsWith(normalized(review.readback))) return;
   const answers = after.slice(reply).filter(t => t.role === "user").map(t => t.text!);
-  if (!agree.test(answers[0]) || answers.some(t => veto.test(t) || /\d/.test(t))) return;
-  return { ...d, urgent: isBackup(before), outside: review.outside, date: review.date, calendar: review.calendar };
+  if (!agree.test(answers[0]) || answers.some(revisesRequest)) return;
+  return { ...d, urgent: review.urgent, outside: review.outside, date: review.date, calendar: review.calendar };
 }

@@ -337,3 +337,56 @@ it.each([
   expect(await db.select().from(jobs)).toHaveLength(valid ? 1 : 0);
   expect(send).toHaveBeenCalledTimes(valid ? 1 : 0);
 });
+
+const dallas = {
+  name: "Ann West", phone: "8305550153", address: "346 Main Street", city: "Dallas", zip: "75201",
+  problem: "routine pump-out", preferred_time: "Tuesday afternoon",
+};
+
+async function correctedDallas() {
+  const { turns } = await review(dallas);
+  const args = { ...dallas, preferred_time: "any morning" };
+  const result = await (await tool("review_request", args)).json();
+  return [
+    ...turns.slice(0, 3),
+    { role: "user", text: "Yes, but change my preference to any morning. Read everything back again." },
+    { role: "assistant", tool_calls: [{ name: "review_request", arguments: args, result: JSON.stringify(result) }] },
+    { role: "assistant", text: result.readback },
+    { role: "user", text: "Yes, yes, please save that demo request." },
+  ];
+}
+
+it("saves only the updated Dallas inquiry after a full new review and yes", async () => {
+  const transcript = await correctedDallas();
+  await event("call_ended", { transcript });
+  await flush();
+  expect(await db.select().from(jobs)).toMatchObject([{
+    callbackWindow: "any morning", jobType: "Outside service area", appointmentId: null,
+  }]);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["stale", "partial", "interrupted", "missing yes", "another change"])(
+  "blocks a corrected request with a %s response", async scenario => {
+    const transcript = await correctedDallas();
+    if (scenario === "stale") transcript[5] = transcript[2];
+    if (scenario === "partial") transcript[5].text = "Any morning. Should I save this demo request?";
+    if (scenario === "interrupted") Object.assign(transcript[5], { was_interrupted: true });
+    if (scenario === "missing yes") transcript.pop();
+    if (scenario === "another change") transcript[6].text = "Yes, please add a new number.";
+    await event("call_ended", { transcript });
+    await flush();
+    expect(await db.select().from(jobs)).toHaveLength(0);
+    expect(send).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["Yes, please repeat it.", "Yes, please add any morning.", "Yes. Please fix the name.", "Absolutely"])(
+  "requires a fresh explicit yes after %s", async text => {
+    const { turns } = await review(dallas);
+    turns[3].text = text;
+    await event("call_ended", { transcript: turns });
+    await flush();
+    expect(send).not.toHaveBeenCalled();
+  },
+);
