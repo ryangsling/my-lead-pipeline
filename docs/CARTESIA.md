@@ -22,3 +22,9 @@ Inbound calls require a signed call_initiation and expire for tool use after 30 
 References: [Webhooks](https://docs.cartesia.ai/agents/webhooks), [tools](https://docs.cartesia.ai/agents/webhook-tools), [dynamic variables](https://docs.cartesia.ai/agents/dynamic-variables).
 
 After migration 0023, a confirmed visit requires all three settings to agree. In Booking, disable workspace request-only mode and uncheck Request only for the tested service. Then opt that service into confirmed bookings on the Cartesia screen. Other services can remain request-only.
+
+## Spoken review for the septic demo
+
+Migration 0024 adds an opt-in `spoken_review` flag per binding. Wyatt uses this mode. The phone tools are `check_service` and `review_request`. Both use the authenticated headers above. Only the second takes contact details. Neither writes a contact, lead or appointment. Bind its response field `readback` to the Cartesia variable `hub_readback` for verbatim playback. The website-only booking tool must pass the system call direction into the existing form's rejection field to exclude phone calls.
+
+After hangup the Hub checks the last successful review in the signed transcript against the caller's details, complete uninterrupted readback and affirmative response. Missing or inconsistent evidence leaves the conversation without a lead. Corrections need a fresh review. A saved request is never an appointment. A backup routes to the urgent channel. Outside-area inquiries stay outside scheduling. A missing calendar preserves the requested time. The alert is queued in the same transaction as the lead. Delivery requires a completed signed event.

@@ -212,3 +212,83 @@ it("keeps spoken text when a Cartesia call includes tool and metric turns", asyn
   expect((await db.select().from(messages)).map(row => row.content).sort())
     .toEqual(["Monday morning", "Request saved"]);
 });
+
+it("blocks direct writes in spoken review mode", async () => {
+  await db.update(cartesiaAgents).set({ spokenReview: true }).where(eq(cartesiaAgents.workspaceId, workspaceId));
+  await event();
+  expect((await tool("capture_lead", contact)).status).toBe(403);
+  expect((await tool("notify_urgent", { ...contact, urgency: "emergency" })).status).toBe(403);
+  expect((await tool("book_appointment", { ...contact, confirmed: true, slot_id: crypto.randomUUID(), service })).status).toBe(403);
+  expect(await db.select().from(jobs)).toHaveLength(0);
+});
+
+const details = { name: "Sam Hill", phone: "8305550182", city: "Comfort", address: "123 Oak Road", zip: "78666",
+  problem: "Routine pump-out", preferred_time: "Tuesday afternoon" };
+async function review(args: typeof details) {
+  await db.update(cartesiaAgents).set({ spokenReview: true }).where(eq(cartesiaAgents.workspaceId, workspaceId));
+  await event();
+  const result = await (await tool("review_request", args)).json();
+  const turns = [
+    { role: "user", text: [args.problem, args.preferred_time, args.name, args.phone, args.address, args.city, args.zip].join(" ") },
+    { role: "assistant", tool_calls: [{ name: "review_request", arguments: args, result: JSON.stringify(result) }] },
+    { role: "assistant", text: result.readback },
+    { role: "user", text: "Yes, yes, please save that demo request." },
+  ];
+  return { result, turns };
+}
+
+it("requires a matching readback and caller consent, once per signed call", async () => {
+  google.failFreeBusy = true;
+  const { result, turns } = await review(details);
+  expect(result).toMatchObject({ ready: true, outside: false, part: "afternoon", calendar: "unavailable" });
+  expect(new Date(result.date).getUTCDay()).toBe(2);
+  expect(await db.select().from(jobs)).toHaveLength(0);
+  for (let i = 0; i < 2; i++) expect((await event("call_ended", { transcript: turns })).status).toBe(204);
+  await flush();
+  expect(await db.select().from(jobs)).toMatchObject([{ callbackWindow: details.preferred_time, appointmentId: null }]);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["No thanks", "Yes, but change the address", "Maybe", "Yes, yes. Wait, cancel it."])("does not save after %s", async text => {
+  const { turns } = await review(details);
+  turns[3].text = text;
+  await event("call_ended", { transcript: turns });
+  await flush();
+  expect(await db.select().from(jobs)).toHaveLength(0);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it.each(["Simulated sewage backup", "Outside service area"])("routes %s without booking", async scenario => {
+  const urgent = scenario.includes("backup");
+  const { turns, result } = await review(urgent ? { ...details, problem: scenario } : { ...details, zip: "75201", city: "Dallas" });
+  expect(result).toMatchObject({ urgent, outside: !urgent, calendar: "skipped" });
+  await event("call_ended", { transcript: turns });
+  await flush();
+  expect(await db.select().from(jobs)).toMatchObject([{ appointmentId: null, urgency: urgent ? "urgent" : null }]);
+  expect(await db.select().from(notificationLog)).toMatchObject([{ event: urgent ? "urgent_callback" : "lead_captured" }]);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["zip", "name", "phone", "time", "address", "question", "interruption", "caller ID"])("refuses an unverified %s", async field => {
+  const { turns } = await review(details);
+  const omit: Record<string,string> = {
+    zip: "seven eight six six six", name: "Sam Hill", phone: "eight three zero", time: "Tuesday afternoon",
+    address: "Oak Road", question: "Should I save this demo request?",
+  };
+  if (field === "interruption") Object.assign(turns[2], { was_interrupted: true });
+  else if (field === "caller ID") turns[0].text = turns[0].text!.replace(details.phone, "");
+  else turns[2].text = turns[2].text!.replace(omit[field], "");
+  await event("call_ended", { transcript: turns });
+  await flush();
+  expect(await db.select().from(jobs)).toHaveLength(0);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("rejects malformed numbers and placeholder names before review", async () => {
+  await db.update(cartesiaAgents).set({ spokenReview: true }).where(eq(cartesiaAgents.workspaceId, workspaceId));
+  await event();
+  for (const invalid of [{ phone: "1234567890" }, { phone: "8301550142" }, { name: "Test caller" }, { name: "Sam" }]) {
+    expect(await (await tool("review_request", { ...details, ...invalid })).json()).toMatchObject({ ready: false });
+  }
+  expect(await db.select().from(jobs)).toHaveLength(0);
+});

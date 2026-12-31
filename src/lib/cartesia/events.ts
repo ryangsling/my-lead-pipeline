@@ -1,3 +1,5 @@
+import { commitReview } from "./commit";
+import { turn } from "./consent";
 import { and, eq } from "drizzle-orm";
 import { Webhook } from "standardwebhooks";
 import { z } from "zod";
@@ -21,7 +23,7 @@ const event = z.discriminatedUnion("type", [
     start_time: timestamp.nullish(), end_time: timestamp, status: z.enum(["completed", "failed"]),
     telephony_params: z.object({ direction: z.string() }).nullish(),
     analysis: z.object({ summary: z.string().nullish() }).nullish(),
-    transcript: z.array(z.object({ role: z.string(), text: z.string().nullish(), start_timestamp: z.number().nullish() })).nullish(),
+    transcript: z.array(turn).nullish(),
   }) }),
 ]);
 
@@ -87,6 +89,10 @@ export async function handleEvent(request: Request, agent: string, defer: (fn: (
     })));
     // A preview or abandoned call must not trigger a customer alert.
     if (!prior || !startedAt) return [];
+    if (row.agent.spokenReview) {
+      if (!enabled || saved.outcome || data.status !== "completed" || data.telephony_params?.direction !== "inbound") return [];
+      return commitReview(tx, { ...row, workspaceId }, saved.id, data.transcript ?? []);
+    }
     return enqueueCallEnded(workspaceId, saved.id, tx);
   });
   if (deliveries.length) defer(async () => { await deliverNotifications(deliveries); });

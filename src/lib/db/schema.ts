@@ -607,6 +607,7 @@ export const cartesiaAgents = pgTable("cartesia_agents", {
   toolTokenEncrypted: text("tool_token_encrypted").notNull(),
   enabled: boolean("enabled").notNull().default(false),
   confirmedServices: uuid("confirmed_services").array().notNull().default(sql`'{}'`),
+  spokenReview: boolean("spoken_review").notNull().default(false),
   testedAt: timestamp("tested_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();

@@ -1,3 +1,4 @@
+import { reviewTool } from "./review";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { and, eq, gt } from "drizzle-orm";
 import { decrypt } from "@/lib/crypto";
@@ -24,13 +25,9 @@ export async function handleTool(request: Request, agent: string, name: string, 
   if (raw.length > 8192) return new Response(null, { status: 413 });
   let args: unknown;
   try { args = JSON.parse(raw); } catch { return new Response(null, { status: 400 }); }
-  const tool = voiceTool.safeParse({ name, args });
-  if (!tool.success) return Response.json({ error: "Check the required fields and confirmation." }, { status: 400 });
+
   const { agent: { workspaceId, confirmedServices }, ...workspace } = row;
   const externalId = "cartesia:" + call.data;
-  // Cartesia supplies a call ID but no invocation ID. Refresh availability before the offered slots expire.
-  const window = name === "check_availability" ? Math.floor(Date.now() / 60000) : 0;
-  const toolCallId = createHash("sha256").update(JSON.stringify([tool.data, window])).digest("hex");
   const response = await db.transaction(async tx => {
     await lockPrivacy(tx, workspaceId);
     await lockCall(tx, workspaceId, externalId);
@@ -38,6 +35,15 @@ export async function handleTool(request: Request, agent: string, name: string, 
       .from(conversations).where(and(eq(conversations.workspaceId, workspaceId),
         eq(conversations.externalId, externalId), eq(conversations.channel, "phone"),
         gt(conversations.startedAt, new Date(Date.now() - 30 * 60000))));
+    if (row.agent.spokenReview) {
+      if (!conversation || !["check_service", "review_request"].includes(name)) return new Response(null, { status: 403 });
+      if (conversation.endedAt) return new Response(null, { status: 409 });
+      return reviewTool(tx, { ...workspace, workspaceId }, name, args);
+    }
+    const tool = voiceTool.safeParse({ name, args });
+    if (!tool.success) return Response.json({ error: "Check the required fields and confirmation." }, { status: 400 });
+    const window = name === "check_availability" ? Math.floor(Date.now() / 60000) : 0;
+    const toolCallId = createHash("sha256").update(JSON.stringify([tool.data, window])).digest("hex");
     return executeVoiceTool(tx, { workspaceId, callId: externalId, toolCallId }, conversation, tool.data,
       { channel: "phone", workspace, confirmedServices, defer });
   });
