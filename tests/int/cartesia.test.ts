@@ -317,3 +317,23 @@ it("asks for a fictional callback before reading the incoming phone number", asy
   expect(accepted.ready).toBe(true);
   expect(accepted.readback).toContain("Stop using water");
 });
+
+it.each([
+  ["830, pause, 555, pause, 0153", true],
+  ["eight three zero PAUSE five five five [pause] zero one five three", true],
+  ["830, pause, 555, pause, 0154", false],
+  ["830, pause, 555, pause, 01534", false],
+  ["830, pause, 555, pause, 015", false],
+  ["830, wait, 555, pause, 0153", false],
+] as const)("checks the spoken Dallas callback %s before saving", async (spoken, valid) => {
+  const { turns } = await review({
+    name: "Ann West", phone: "8305550153", address: "346 Main Street", city: "Dallas", zip: "75201",
+    problem: "pumpout demo inquiry", preferred_time: "any morning",
+  });
+  turns[0].text = "Ann West. Callback number: " + spoken +
+    ". Address: 346 Main Street, Dallas, Texas 75201. Issue: pumpout demo inquiry. Timing preference: any morning.";
+  await event("call_ended", { transcript: turns });
+  await flush();
+  expect(await db.select().from(jobs)).toHaveLength(valid ? 1 : 0);
+  expect(send).toHaveBeenCalledTimes(valid ? 1 : 0);
+});

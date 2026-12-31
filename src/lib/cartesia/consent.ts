@@ -15,8 +15,12 @@ const result = z.object({
   date: z.iso.date().nullable(), calendar: z.enum(["skipped","unavailable","open","full"]),
 });
 const digits = "zero one two three four five six seven eight nine".split(" ");
+function numericWords(value: string) {
+  return value.toLowerCase().replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, word => String(digits.indexOf(word)));
+}
+
 function normalized(value: string) {
-  return value.toLowerCase().replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, word => String(digits.indexOf(word)))
+  return numericWords(value)
     .replace(/\broad\b/g,"rd").replace(/\bstreet\b/g,"st").replace(/\blane\b/g,"ln")
     .replace(/\bdrive\b/g,"dr").replace(/[^\p{L}\d]+/gu, "");
 }
@@ -28,8 +32,16 @@ function spoken(text: string, value: string) {
 const veto = /\b(no|not|never|stop|wait|cancel|wrong|incorrect|hold on|actually|except|but|change|instead|correction|don['’]?t|do not|different|scratch that)\b/i;
 const agree = /^\s*(yes|yeah|yep|absolutely|please save (?:it|that)|go ahead and save)\b/i;
 
+function spokenPhone(text: string, phone: string) {
+  // Match complete numbers, including groups separated by a spoken "pause".
+  const words = numericWords(text).replace(/\bpause\b/g, " ");
+  const pattern = phone.split("").join(String.raw`[\s\p{P}]*`);
+  return new RegExp(`\\b1?${pattern}\\b`, "u").test(words);
+}
+
 function callerSupplied(before: string, d: z.infer<typeof requestDetails>) {
-  const supplied = [d.name, d.address, d.city, d.zip, d.phone].every(v => spoken(before, v));
+  const supplied = [d.name, d.address, d.city, d.zip].every(v => spoken(before, v));
+  if (!spokenPhone(before, d.phone)) return false;
   if (!supplied || isBackup(before) !== isBackup(d.problem)) return false;
   if (/pump/i.test(d.problem) && !/pump/i.test(before)) return false;
   if (d.preferred_time && !spoken(before, d.preferred_time)) return false;
