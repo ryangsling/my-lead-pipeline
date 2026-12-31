@@ -390,3 +390,13 @@ it.each(["Yes, please repeat it.", "Yes, please add any morning.", "Yes. Please 
     expect(send).not.toHaveBeenCalled();
   },
 );
+
+it("uses an explicit timing correction made before the first review", async () => {
+  const { turns } = await review({ ...dallas, preferred_time: "any morning" });
+  turns[0].text = "I prefer Tuesday afternoon. Routine pump-out. Anne West. A-N-N W-E-S-T. " +
+    "Callback 830-555-0153. Address 346 Main St, Dallas TX 75201. Please change my preference to any morning.";
+  await event("call_ended", { transcript: turns });
+  await flush();
+  expect(await db.select().from(jobs)).toMatchObject([{ callbackWindow: "any morning" }]);
+  expect(send).toHaveBeenCalledTimes(1);
+});

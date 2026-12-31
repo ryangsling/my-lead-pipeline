@@ -52,14 +52,16 @@ function callerSupplied(history: Turn[], d: z.infer<typeof requestDetails>) {
   if (!supplied || isBackup(before) !== isBackup(d.problem)) return false;
   if (/pump/i.test(d.problem) && !/pump/i.test(before)) return false;
   if (d.preferred_time && !spoken(before, d.preferred_time)) return false;
-  // A new timing preference replaces the one in the previous readback.
+  // A caller can replace a preference before or after a readback.
   let times: string[] = [];
   let afterReadback = false;
   for (const turn of history) {
     if (turn.role === "assistant" && turn.text?.includes(reviewQuestion)) afterReadback = true;
-    const words = turn.role === "user" && turn.text?.match(timing);
+    if (turn.role !== "user" || !turn.text) continue;
+    const parts = turn.text.split(/\b(?:change|switch|make it|actually|correction|instead|i meant|update)\b/i);
+    const words = parts.at(-1)!.match(timing) ?? turn.text.match(timing);
     if (!words) continue;
-    if (afterReadback) times = [];
+    if (afterReadback || parts.length > 1) times = [];
     times.push(...words);
     afterReadback = false;
   }
