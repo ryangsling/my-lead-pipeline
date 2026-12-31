@@ -21,7 +21,7 @@ const event = z.discriminatedUnion("type", [
     start_time: timestamp.nullish(), end_time: timestamp, status: z.enum(["completed", "failed"]),
     telephony_params: z.object({ direction: z.string() }).nullish(),
     analysis: z.object({ summary: z.string().nullish() }).nullish(),
-    transcript: z.array(z.object({ role: z.string(), text: z.string(), start_timestamp: z.number().nullish() })).nullish(),
+    transcript: z.array(z.object({ role: z.string(), text: z.string().nullish(), start_timestamp: z.number().nullish() })).nullish(),
   }) }),
 ]);
 
@@ -80,9 +80,9 @@ export async function handleEvent(request: Request, agent: string, defer: (fn: (
     if (!saved.outcome) await tx.update(conversations).set({
       outcome: data.status === "failed" ? "failed" : "no_booking",
     }).where(key);
-    const turns = (data.transcript ?? []).filter(t => t.role === "user" || t.role === "assistant");
+    const turns = (data.transcript ?? []).filter(t => t.text?.trim() && (t.role === "user" || t.role === "assistant"));
     if (turns.length) await tx.insert(messages).values(turns.map((t, i) => ({
-      workspaceId, conversationId: saved.id, role: t.role, content: t.text, providerName: "Cartesia",
+      workspaceId, conversationId: saved.id, role: t.role, content: t.text!, providerName: "Cartesia",
       createdAt: new Date(+(startedAt ?? endedAt) + Math.round((t.start_timestamp ?? 0) * 1000) + i),
     })));
     // A preview or abandoned call must not trigger a customer alert.

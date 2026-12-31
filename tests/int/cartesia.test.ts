@@ -198,3 +198,17 @@ it("binds once, keeps credentials encrypted and requires a new signed test after
   expect(await readSettings(workspaceId)).toMatchObject({ enabled: false, testedAt: null });
   expect((await event("webhook_test")).status).toBe(401);
 });
+
+it("keeps spoken text when a Cartesia call includes tool and metric turns", async () => {
+  await event();
+  const reply = await event("call_ended", { transcript: [
+    { role: "user", text: "Monday morning" },
+    { role: "system", log_metric: {} },
+    { role: "assistant", tool_calls: [{ name: "capture_lead" }] },
+    { role: "tool", text: null },
+    { role: "assistant", text: "Request saved" },
+  ] });
+  expect(reply.status).toBe(204);
+  expect((await db.select().from(messages)).map(row => row.content).sort())
+    .toEqual(["Monday morning", "Request saved"]);
+});
